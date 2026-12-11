@@ -11,6 +11,7 @@ const COMMANDS = [
   { name: 'context', hint: 'Context size for the model in use', run: showContext },
   { name: 'eject', hint: 'Unload the model from memory', run: eject },
   { name: 'snip', hint: 'Select an area of the screen to ask about', run: () => { finish(); api.command('snip').then((res) => { if (res && res.text) note('/snip', res.text); }); } },
+  { name: 'voice', hint: 'Speak your request instead of typing it', run: () => { finish(); api.voiceStart(); } },
   { name: 'clear', hint: 'Start a new conversation', run: () => { finish(); newChat(); } },
   { name: 'settings', hint: 'Token, server address, web search key, start with Windows', run: () => { finish(); toggleSettings(true); } },
 ];

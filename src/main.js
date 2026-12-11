@@ -9,6 +9,7 @@ const { Agent } = require('./agent');
 const safety = require('./safety');
 const localTools = require('./localtools');
 const { createToolbar } = require('./toolbar');
+const { createVoice } = require('./voice');
 const documents = require('./document');
 const { createSnipper } = require('./snip');
 const web = require('./web');
@@ -35,6 +36,11 @@ const DEFAULTS = {
   toolbarTrigger: 'hotkey', // Summarize / Translate toolbar: 'hotkey' (select, then press toolbarHotkey), 'copy' or 'off'
   toolbarHotkey: 'Alt+S',
   snipHotkey: 'Alt+A', // select an area of the screen to ask about
+  voiceHotkey: 'Alt+V', // open the bar listening: speak the request instead of typing it
+  voiceModel: 'onnx-community/whisper-large-v3-turbo', // speech-to-text model, downloaded from Hugging Face on first use (whisper-small is lighter but weaker outside English)
+  voiceDevice: 'auto', // where the speech model runs: 'auto' (graphics card, else processor), 'gpu' or 'cpu'
+  voiceLanguages: ['en', 'hr'], // the languages you speak to it; the one being spoken is picked from these
+  voiceAutoSend: true, // send the request as soon as you stop talking (false: put it in the bar to check first)
   searchLinks: [], // your own search links, e.g. [{ "name": "Idealo", "url": "https://www.idealo.de/preisvergleich/MainSearchProductCategory.html?q={query}" }]; empty uses the built-in set
   searchKeyEnc: '', // Brave Search API key (encrypted); web search is offered to the model only when this is set
   maxSteps: 20,
@@ -67,6 +73,9 @@ let snipping = false; // true while an area is being selected (the bar hides for
 let hotkeyRetry = null;
 let toolbarHotkeyRetry = null;
 let toolbarHotkeyOk = null;
+let voice = null;
+let voiceHotkeyRetry = null;
+let voiceHotkeyOk = null;
 let snipHotkeyRetry = null;
 let snipHotkeyOk = null;
 const HIDE_ANIMATION_MS = 220;
@@ -815,6 +824,32 @@ function registerSnipHotkey() {
   }
 }
 
+function registerVoiceHotkey() {
+  clearTimeout(voiceHotkeyRetry);
+  const key = config.voiceHotkey;
+  if (!key) return;
+  let ok = false;
+  try {
+    ok = globalShortcut.isRegistered(key) || globalShortcut.register(key, startVoice);
+  } catch {
+    ok = false;
+  }
+  if (!ok) voiceHotkeyRetry = setTimeout(registerVoiceHotkey, 2000);
+  if (ok !== voiceHotkeyOk) {
+    voiceHotkeyOk = ok;
+    logLine(`[${new Date().toISOString()}] voice shortcut ${key}: ${ok ? 'registered' : 'in use by another program, retrying'}`);
+  }
+}
+
+/** Open the bar listening. The speech model starts loading at the same moment, so it is ready when the sentence ends. */
+function startVoice() {
+  if (!win || !voice) return;
+  showWindow();
+  if (agent.busy || pendingConfirms.size > 0) return; // something is still running: just show it
+  voice.warm().catch(() => {}); // a failure is reported when the recording is handed over
+  send('voice-start', { autoSend: config.voiceAutoSend !== false });
+}
+
 /** The toolbar shortcut is only held while the toolbar is set to appear on it. */
 function registerToolbarHotkey() {
   clearTimeout(toolbarHotkeyRetry);
@@ -879,6 +914,25 @@ function wireIpc() {
     agent.run(text.trim().slice(0, 8000), image ? { url: image.url, label: 'an area of my screen that I selected' } : undefined);
   });
   ipcMain.on('drop-image', () => { pendingImage = null; });
+  ipcMain.on('voice-start', startVoice);
+  // Speech to text, on this PC. The recording arrives as 16 kHz samples and is not kept.
+  ipcMain.handle('voice-transcribe', async (_e, samples) => {
+    if (!(samples instanceof Float32Array) || samples.length < 16000 * 0.3 || samples.length > 16000 * 90) return { text: '' };
+    try {
+      const result = await voice.transcribe(samples);
+      // Given noise instead of speech, Whisper tends to answer with one of a few stock phrases. Those are not requests.
+      if (/^(you|thank you|thanks|thanks for watching|bye|hvala|hvala vam|hvala što pratite|titlovi\b.*)[.!?]*$/i.test(result.text)) {
+        logLine(`[${new Date().toISOString()}] voice: ${(samples.length / 16000).toFixed(1)} s heard, but only "${result.text}" came out, which is what the model says for noise; ignored`);
+        return { text: '' };
+      }
+      logLine(`[${new Date().toISOString()}] voice: ${(samples.length / 16000).toFixed(1)} s of speech${result.language ? ` (${result.language})` : ''} transcribed in ${(result.ms / 1000).toFixed(1)} s`);
+      return { text: result.text, language: result.language };
+    } catch (err) {
+      logLine(`[${new Date().toISOString()}] voice: failed: ${err.message}`);
+      const offline = /fetch|network|ENOTFOUND|ECONN|getaddrinfo/i.test(err.message);
+      return { error: offline ? 'The speech model could not be downloaded. It is fetched from Hugging Face the first time; check the internet connection and try again.' : `Speech recognition failed: ${err.message}` };
+    }
+  });
   // Instant results: looked up locally as the user types, never sent to the model.
   ipcMain.handle('instant', (_e, text) => instant.query(text));
   ipcMain.handle('instant-run', async (_e, id) => {
@@ -989,6 +1043,7 @@ app.on('window-all-closed', () => {});
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();
   if (toolbar) toolbar.dispose();
+  if (voice) voice.stop();
   mcp.close();
 });
 
@@ -1053,7 +1108,16 @@ app.whenReady().then(() => {
       send('attach', { url: image.url });
     },
   });
+  voice = createVoice({
+    model: () => config.voiceModel || DEFAULTS.voiceModel,
+    languages: () => (Array.isArray(config.voiceLanguages) ? config.voiceLanguages : DEFAULTS.voiceLanguages),
+    device: () => (['auto', 'gpu', 'cpu'].includes(config.voiceDevice) ? config.voiceDevice : 'auto'),
+    cacheDir: path.join(__dirname, '..', 'models'), // next to the app, so it is downloaded once and survives updates
+    log: logLine,
+    onProgress: (percent) => send('voice-progress', percent),
+  });
   registerSnipHotkey();
+  registerVoiceHotkey();
   registerToolbarHotkey();
   applyAutostart();
   mcp.connect().catch(() => {}); // warm up; errors are reported when a task runs

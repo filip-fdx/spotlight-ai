@@ -236,3 +236,14 @@ button:focus-visible, #settings input:focus-visible { outline: 2px solid rgba(25
   body.open #stage, body.closing #stage, #below { animation-duration: 0.01s !important; }
   .status { animation-duration: 30s; }
 }
+
+/* ---- voice input: the microphone glows with the loudness of what it hears ---- */
+#mic { --level: 0; position: relative; color: #fff; }
+#mic::before {
+  content: ''; position: absolute; inset: 2px; border-radius: 50%; background: rgba(255, 255, 255, 0.16);
+  transform: scale(calc(1 + var(--level) * 0.55)); transition: transform 0.08s linear;
+}
+#mic svg { position: relative; }
+body[data-voice='transcribing'] #mic::before { animation: mic-wait 1s ease-in-out infinite; }
+@keyframes mic-wait { 50% { transform: scale(1.25); opacity: 0.5; } }
+body[data-voice] #clear { display: none; }

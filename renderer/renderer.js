@@ -1,5 +1,5 @@
 'use strict';
-/* global api, markdown, startBackdrop, stopBackdrop */
+/* global api, markdown, startBackdrop, stopBackdrop, voicePlaceholder */
 const $ = (id) => document.getElementById(id);
 const root = $('root');
 const prompt = $('prompt');
@@ -46,7 +46,8 @@ function scrollDown() {
 /** Keep the placeholder and the clear button in step with whether a conversation is on screen. */
 function syncBar() {
   const talking = feed.children.length > 0;
-  prompt.placeholder = busy ? '' : attachment ? 'Ask about this picture, or just press Enter' : talking ? 'Ask a follow-up' : 'Ask anything';
+  const listening = typeof voicePlaceholder === 'function' ? voicePlaceholder() : '';
+  prompt.placeholder = listening ? listening : busy ? '' : attachment ? 'Ask about this picture, or just press Enter' : talking ? 'Ask a follow-up' : 'Ask anything';
   $('clear').hidden = busy || !talking;
 }
 

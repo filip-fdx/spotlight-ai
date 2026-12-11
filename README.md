@@ -9,11 +9,11 @@
   <img src="docs/images/bar.png" width="520" alt="The Spotlight AI bar">
 </p>
 
-Press a shortcut and type. Apps, files and sums appear instantly; for anything else the model does it: runs commands, finds and reads files,
+Press a shortcut and type, or press another and just say it. Apps, files and sums appear instantly; for anything else the model does it: runs commands, finds and reads files,
 opens apps, reads the document you have open, or looks at your screen. Select text anywhere and a
 small toolbar summarizes or translates it.
 
-Everything runs locally. Nothing leaves your machine except requests to your own LM Studio server,
+Everything runs locally, speech recognition included. Nothing leaves your machine except requests to your own LM Studio server,
 unless you turn on web search, which sends search words to a search service and loads the pages it reads.
 
 - [What it can do](#what-it-can-do)
@@ -42,6 +42,27 @@ Type a sum and Enter copies the result. It understands `+ - * / ^`, brackets and
 Anything that reads like a question or an instruction skips this and goes to the model as usual.
 When a result is offered but you wanted the model, press **Ctrl+Enter**, or arrow down to
 **Ask the model**.
+
+### Say it instead of typing
+
+Press **Alt+V** (or type `/voice`). The bar opens already listening; say what you want and stop
+talking. After about a second of silence it turns what you said into text and sends it, like a
+typed request.
+
+<p align="center"><img src="docs/images/voice.png" width="520" alt="The bar listening, with a microphone that glows as you speak"></p>
+
+- Enter or a click on the microphone sends what you have said so far; Esc cancels.
+- Speech is recognised on your PC by a Whisper model. The recording is never stored and never
+  leaves the machine.
+- The first use downloads the speech model from Hugging Face (Whisper large-v3-turbo, about 3.1 GB,
+  once). After that it loads in a few seconds and is unloaded again after ten minutes without use.
+- It runs on the graphics card when there is one and on the processor otherwise (`voiceDevice`).
+  On a PC without a capable graphics card, set `voiceModel` to `onnx-community/whisper-small`:
+  about 930 MB and fast on a processor, but noticeably weaker outside English.
+- It picks the language you are speaking from `voiceLanguages` in the settings file (English and
+  Croatian by default). Whisper language codes such as `de` or `fr` can be added.
+- Set `voiceAutoSend` to `false` to have the text placed in the bar for checking instead of
+  being sent straight away.
 
 ### Ask your PC to do things
 
@@ -195,6 +216,7 @@ to the model.
 | `/context` | Context size for the model in use, saved per model |
 | `/eject` | Unload the model from memory |
 | `/snip` | Select an area of the screen to ask about |
+| `/voice` | Speak your request instead of typing it |
 | `/clear` | Start a new conversation |
 | `/settings` | Token, server address, web search key, start with Windows |
 
@@ -252,7 +274,7 @@ read-only if you do), and read what you approve.
 
 1. In LM Studio, open the **Developer** tab and start the server. To have it run in the background
    from login, turn on the local service in LM Studio's app settings.
-2. Run `Setup.cmd` in this folder once. It downloads the app's components (about 600 MB).
+2. Run `Setup.cmd` in this folder once. It downloads the app's components (about 1.1 GB).
 3. Run `Start Spotlight.cmd`. The bar opens and a tray icon appears.
 4. If LM Studio requires an API token, the bar says so: click **Add token** and paste one
    (LM Studio: Developer → Server Settings → Manage Tokens). It is stored encrypted on this PC.
@@ -280,6 +302,7 @@ By default the app starts with Windows (hidden, in the tray). Turn that off in t
 | Up / Down | Recall earlier requests |
 | Alt+S | Toolbar for the selected text |
 | Alt+A | Select an area of the screen to ask about |
+| Alt+V | Open the bar listening and speak your request |
 
 The bar opens empty unless you reopen it within 20 seconds of closing it.
 
@@ -294,6 +317,11 @@ Tray icon → **Open settings and log folder** → `config.json`. Restart the ap
 | `toolbarHotkey` | `Alt+S` | Shortcut for the selection toolbar |
 | `searchLinks` | `[]` | Your own search buttons, as `{ "name", "url" }` with `{query}` in the address; empty uses the built-in set |
 | `snipHotkey` | `Alt+A` | Shortcut for selecting an area of the screen |
+| `voiceHotkey` | `Alt+V` | Shortcut for voice input |
+| `voiceLanguages` | `["en", "hr"]` | The languages you speak to it; the one being spoken is picked from these |
+| `voiceAutoSend` | `true` | Send the request as soon as you stop talking |
+| `voiceModel` | `onnx-community/whisper-large-v3-turbo` | Speech model, downloaded from Hugging Face on first use |
+| `voiceDevice` | `auto` | Where the speech model runs: `auto` (graphics card, else processor), `gpu` or `cpu` |
 | `toolbarTrigger` | `hotkey` | `hotkey`, `copy` (whenever you copy text) or `off` |
 | `autostart` | `true` | Start with Windows |
 | `modelIdleSeconds` | `600` | Unload the model after this long unused; `0` leaves it to LM Studio |
@@ -309,7 +337,7 @@ stays on your PC.
 ## Good to know
 
 - **Your data stays out of this folder.** Settings, token and log live in `%APPDATA%\Spotlight AI`.
-  When sharing the folder, leave out `node_modules`; `Setup.cmd` recreates it.
+  When sharing the folder, leave out `node_modules` and `models`; `Setup.cmd` recreates the first and the speech model is downloaded again on first use.
 - **The model matters.** A model without tool-use training will struggle to run commands, and small
   models make more mistakes on multi-step tasks.
 - **Web pages** are fetched without your browser's login, so pages behind a sign-in cannot be read.

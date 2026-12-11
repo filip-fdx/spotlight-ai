@@ -9,6 +9,7 @@
     "test": "node --test test/"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@wonderwhy-er/desktop-commander": "^0.3.6",
     "electron": "^45.7.0"
