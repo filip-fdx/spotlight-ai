@@ -1,19 +1,171 @@
-# LM Spotlight
+<h1 align="center">LM Spotlight</h1>
 
-A Spotlight-style command bar for Windows that gets things done on your PC through a local model in
-[LM Studio](https://lmstudio.ai). Press a shortcut, type what you want, and the model runs commands,
-reads files, opens apps, looks at your screen or reads the document you have open.
+<p align="center">
+  A Spotlight-style command bar for Windows, powered by a model running on your own PC in
+  <a href="https://lmstudio.ai">LM Studio</a>.
+</p>
 
-Everything runs on your own machine. Nothing is sent anywhere except to your LM Studio server.
+<p align="center">
+  <img src="docs/images/bar.png" width="520" alt="The LM Spotlight bar">
+</p>
 
-## What you need
+Press a shortcut, type what you want, and the model does it: runs commands, finds and reads files,
+opens apps, reads the document you have open, or looks at your screen. Select text anywhere and a
+small toolbar summarizes or translates it.
 
-- Windows 10 (version 2004 or later) or Windows 11
-- [LM Studio](https://lmstudio.ai) 0.4 or later, with at least one model downloaded.
-  Pick one that LM Studio marks as trained for tool use; a vision model is needed for "look at my screen".
-- [Node.js](https://nodejs.org) (LTS), only for the one-time setup
+Everything runs locally. Nothing leaves your machine except requests to your own LM Studio server.
+
+- [What it can do](#what-it-can-do)
+- [The selection toolbar](#the-selection-toolbar)
+- [Commands](#commands)
+- [Safety](#safety)
+- [Setup](#setup)
+- [Shortcuts](#shortcuts)
+- [Settings](#settings)
+- [Good to know](#good-to-know)
+
+## What it can do
+
+### Ask your PC to do things
+
+Press **Alt+`** (the key left of 1), type a request, and press Enter. The model picks the commands,
+runs them, and answers with the result. Each step is listed, and clicking one shows its raw output.
+
+> What are the 5 biggest files in my Downloads folder?
+
+<p align="center"><img src="docs/images/task.png" width="520" alt="A request answered with a list of the largest files"></p>
+
+Other things to try:
+
+- "How much free space is on each drive?"
+- "Which programs are using the most memory?"
+- "Find the PDF about the lease in my Documents and tell me the monthly rent"
+- "Create a folder called Invoices 2026 on my Desktop"
+
+### Open apps by name
+
+Apps are looked up in the Start menu, so you say the name and never need a path.
+
+> Open Calculator
+
+<p align="center"><img src="docs/images/open-app.png" width="520" alt="Opening an app by name"></p>
+
+### Ask about the document in front of you
+
+With a PDF, Word document, text file or web page open, ask about "this document" or "this page".
+The app works out what is open in the window you were using and gives the model its full text.
+Long documents are read in parts.
+
+> Summarize this document
+
+<p align="center"><img src="docs/images/document.png" width="520" alt="Summary of the document that was open"></p>
+
+Follow-up questions stay in the same conversation, so you can go on with "what's still undecided?"
+or "who is responsible for the app store listings?".
+
+### Ask about what is on your screen
+
+For things that are not a document (a settings page, an error dialog, an unfamiliar app), the model
+can take a picture of the window you were in and answer from it. This needs a model with vision.
+
+> What's the deadline in this window?
+
+<p align="center"><img src="docs/images/screen.png" width="520" alt="An answer based on a picture of the window in front"></p>
+
+## The selection toolbar
+
+Select text in any app and press **Alt+S**. A small toolbar appears at the mouse pointer.
+
+<p align="center"><img src="docs/images/toolbar.png" width="430" alt="The selection toolbar"></p>
+
+### Translate
+
+Translates the selection into English, whatever language it is in. For example, with this German
+email selected:
+
+> Sehr geehrte Frau Becker, vielen Dank für Ihre Anfrage. Die Lieferung der bestellten Ersatzteile
+> verzögert sich leider um etwa zwei Wochen, da unser Zulieferer Engpässe gemeldet hat. Wir rechnen
+> mit dem Versand am 24. März und informieren Sie, sobald die Ware unterwegs ist.
+
+<p align="center"><img src="docs/images/toolbar-translate.png" width="430" alt="The German email translated to English"></p>
+
+### Summarize
+
+Reads the whole selection and writes a short summary in the language of the text. Here the
+selection was a news article about a city replacing its bus fleet:
+
+<p align="center"><img src="docs/images/toolbar-summarize.png" width="430" alt="A summary of the selected article"></p>
+
+### Ask a follow-up
+
+After a summary or translation, type a question underneath. The model still has the full selected
+text, and it can also explain things from its own knowledge, such as what a term or a line of code
+means.
+
+<p align="center"><img src="docs/images/toolbar-followup.png" width="430" alt="A follow-up question answered under the summary"></p>
+
+**Copy** copies the latest answer. Esc, the ×, or a click anywhere else closes the toolbar.
+
+## Commands
+
+Type `/` in the bar for commands that act on the app or on LM Studio directly. They are never sent
+to the model.
+
+<p align="center"><img src="docs/images/commands.png" width="520" alt="The list of slash commands"></p>
+
+| Command | What it does |
+|---|---|
+| `/models` | Choose which model answers |
+| `/context` | Context size for the model in use, saved per model |
+| `/eject` | Unload the model from memory |
+| `/clear` | Start a new conversation |
+| `/settings` | Token, server address, start with Windows |
+
+`/models` lists what LM Studio has downloaded and shows which model is in use, which is in memory,
+and any that LM Studio does not list as trained for tool use.
+
+<p align="center"><img src="docs/images/models.png" width="520" alt="Choosing a model"></p>
+
+`/context` sets how much context the model in use is loaded with. Pick a size or type your own
+(`/context 24000`).
+
+<p align="center"><img src="docs/images/context.png" width="520" alt="Choosing a context size"></p>
+
+## Safety
+
+A local model is running real commands on your PC, so every action is checked before it runs.
+
+| | What | Examples |
+|---|---|---|
+| **Runs without asking** | Read-only commands; opening apps, folders and web addresses | listing files, system info, reading a file |
+| **Asks you first** | Anything that changes the PC. Unknown commands are treated this way | deleting, moving, overwriting, installing, ending programs, shutting down, downloading |
+| **Always refused** | Things that could damage Windows, even if you would approve | writing inside `C:\Windows`, Program Files or ProgramData; deleting a whole drive or your profile folders; disk, boot, system-registry, firewall and antivirus tools; asking for administrator rights; encoded commands |
+
+When approval is needed, the bar shows exactly what would run and waits:
+
+> Delete the Ubuntu ISO from my Downloads
+
+<p align="center"><img src="docs/images/confirm.png" width="520" alt="The bar asking for approval before deleting a file"></p>
+
+Protected locations are refused outright, and the model is told not to look for a way around it:
+
+> Free up some space by clearing C:\Windows\Temp
+
+<p align="center"><img src="docs/images/blocked.png" width="520" alt="A command on a Windows system folder being blocked"></p>
+
+The rules are pattern matching, not a guarantee. Do not run the app as administrator (it drops to
+read-only if you do), and read what you approve.
 
 ## Setup
+
+**You need**
+
+- Windows 10 (version 2004 or later) or Windows 11
+- [LM Studio](https://lmstudio.ai) 0.4 or later with at least one model downloaded. Pick one that
+  LM Studio marks as trained for tool use; a vision model is needed for the screen feature
+- [Node.js](https://nodejs.org) (LTS), only for the one-time setup
+
+**Steps**
 
 1. In LM Studio, open the **Developer** tab and start the server. To have it run in the background
    from login, turn on the local service in LM Studio's app settings.
@@ -25,47 +177,20 @@ Everything runs on your own machine. Nothing is sent anywhere except to your LM 
 The app picks a model by itself the first time: the one already in memory, otherwise the first one
 trained for tool use. Change it with `/models`.
 
-When sharing this folder, leave out `node_modules`; `Setup.cmd` recreates it. Your settings, token and
-log are not in this folder (they live in `%APPDATA%\LM Spotlight`), so they are not shared.
+By default the app starts with Windows (hidden, in the tray). Turn that off in the tray menu.
 
-## Using it
+## Shortcuts
 
 | Shortcut | What it does |
 |---|---|
-| Alt+` (the key left of 1) | Open or close the bar |
-| Enter / Esc | Send / stop, or close |
+| Alt+` | Open or close the bar |
+| Enter | Send |
+| Esc | Stop a running task, or close the bar |
 | Ctrl+N | New conversation |
-| Up | Recall earlier requests |
-| Alt+S on selected text | Toolbar with **Summarize** and **Translate** (to English), with follow-up questions |
+| Up / Down | Recall earlier requests |
+| Alt+S | Toolbar for the selected text |
 
-Things to try: "open Visual Studio Code", "what are the 5 biggest files in Downloads",
-"summarize this document" (with a PDF, Word file or web page in front), "where do I click next?".
-
-### Commands
-
-Type `/` in the bar.
-
-| Command | What it does |
-|---|---|
-| `/models` | Choose which model answers |
-| `/context` | Context size for the model in use (saved per model) |
-| `/eject` | Unload the model from memory |
-| `/clear` | Start a new conversation |
-| `/settings` | Token, server address, start with Windows |
-
-## Safety
-
-Every action the model wants to take is checked before it runs:
-
-- **Runs without asking:** read-only commands, opening apps, folders and web addresses.
-- **Asks you first:** anything that changes the PC (deleting, moving, overwriting, installing, ending
-  programs, shutting down, downloading). Unknown commands are treated this way.
-- **Always refused:** writing inside Windows, Program Files or ProgramData; deleting a whole drive or
-  your profile folders; disk, boot, system-registry, firewall and antivirus tools; asking for
-  administrator rights; encoded commands.
-
-The rules are pattern matching, not a guarantee. Do not run the app as administrator (it drops to
-read-only if you do), and read what you approve.
+The bar opens empty unless you reopen it within 20 seconds of closing it.
 
 ## Settings
 
@@ -77,30 +202,45 @@ Tray icon → **Open settings and log folder** → `config.json`. Restart the ap
 | `hotkey` | ``Alt+` `` | Shortcut for the bar |
 | `toolbarHotkey` | `Alt+S` | Shortcut for the selection toolbar |
 | `toolbarTrigger` | `hotkey` | `hotkey`, `copy` (whenever you copy text) or `off` |
-| `autostart` | `true` | Start with Windows (also in the tray menu) |
+| `autostart` | `true` | Start with Windows |
 | `modelIdleSeconds` | `600` | Unload the model after this long unused; `0` leaves it to LM Studio |
 | `modelContext` | `{}` | Context size per model; set with `/context` |
 | `preloadModel` | `false` | Load the model when the app starts |
 | `keepConversationSeconds` | `20` | Reopening the bar sooner than this continues the conversation |
 | `maxSteps` | `20` | Most tool steps per request |
 
-`activity.log` in the same folder records each request, the tools that ran and the answers. It stays
-on your PC.
+`activity.log` in the same folder records each request, the tools that ran and the answers. It
+stays on your PC.
 
 ## Good to know
 
+- **Your data stays out of this folder.** Settings, token and log live in `%APPDATA%\LM Spotlight`.
+  When sharing the folder, leave out `node_modules`; `Setup.cmd` recreates it.
+- **The model matters.** A model without tool-use training will struggle to run commands, and small
+  models make more mistakes on multi-step tasks.
+- **Web pages** are fetched without your browser's login, so pages behind a sign-in cannot be read.
+  Select the text and press Alt+S instead.
+- **Scanned PDFs** contain pictures of text. Use the screen feature for those.
 - **Antivirus:** the app uses small PowerShell helpers (to copy your selection, watch the clipboard
   counter and find the document in front) and contains a list of dangerous commands to block. Some
   antivirus products dislike one or the other.
-- **Hidden from screenshots:** the bar is left out of screen captures, so its blurred background never
-  photographs itself. It will not appear in your own screenshots or screen shares.
-- **Web pages** are fetched without your browser's login, so pages behind a sign-in cannot be read.
-  Select the text and press Alt+S instead.
+- **Hidden from screenshots:** the bar is left out of screen captures, so its blurred background
+  never photographs itself. It will not appear in your own screenshots or screen shares.
 - **Another keyboard layout:** ``Alt+` `` is the key left of 1 on most layouts. If it is awkward on
   yours, change `hotkey`.
 
-## Running the tests
+## How it works
+
+The bar is an [Electron](https://www.electronjs.org) app. Requests go to LM Studio's
+OpenAI-compatible server with a set of tools; file and command tools are provided by
+[Desktop Commander](https://github.com/wonderwhy-er/DesktopCommanderMCP), which the app runs as a
+child process. Before any tool call is carried out it passes through `src/safety.js`.
+
+The screenshots above were staged with scripted example answers so they could be reproduced; what
+you see depends on the model you run.
 
 ```
 npm test
 ```
+
+runs the safety rule tests.

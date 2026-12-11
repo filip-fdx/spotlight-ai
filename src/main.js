@@ -736,7 +736,8 @@ app.whenReady().then(() => {
   });
   // Developer aid: `--demo-toolbar` shows the toolbar with sample text, without touching the clipboard.
   if (process.argv.includes('--demo-toolbar')) {
-    setTimeout(() => toolbar.showFor('Dobar dan! Ovo je kratak probni tekst. Sastanak je pomaknut na petak u 10 sati, a izvještaj treba poslati do četvrtka navečer.'), 2500);
+    const sample = process.env.LM_SPOTLIGHT_DEMO_TEXT || 'The meeting has been moved to Friday at 10 am, and the report is due on Thursday evening.';
+    setTimeout(() => toolbar.showFor(sample), 2500);
   }
   buildTray();
   registerHotkey();
