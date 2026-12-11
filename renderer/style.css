@@ -149,17 +149,20 @@ button:focus-visible, #settings input:focus-visible { outline: 2px solid rgba(25
 .btn.warn:hover { background: #e4e4e8; }
 .btn:disabled { opacity: 0.45; cursor: default; }
 
-/* ---- slash commands ------------------------------------------------------ */
-#palette { padding: 8px; max-height: 300px; overflow-y: auto; }
-#palette .row {
+/* ---- slash commands and instant results ----------------------------------- */
+:is(#palette, #instant) { padding: 8px; max-height: 300px; overflow-y: auto; }
+:is(#palette, #instant) .row {
   display: flex; align-items: baseline; gap: 12px; width: 100%; padding: 9px 12px; border-radius: 14px;
   background: none; text-align: left; font-size: 14px; color: var(--text);
 }
-#palette .row[aria-selected='true'] { background: rgba(255, 255, 255, 0.12); }
-#palette .row:disabled { color: var(--faint); cursor: default; }
-#palette .row .label { flex: none; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#palette .row .hint { flex: 1; min-width: 0; color: var(--faint); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#palette .row .tag { flex: none; margin-left: auto; color: var(--dim); font-size: 12px; }
+:is(#palette, #instant) .row[aria-selected='true'] { background: rgba(255, 255, 255, 0.12); }
+:is(#palette, #instant) .row:disabled { color: var(--faint); cursor: default; }
+:is(#palette, #instant) .row .label { flex: none; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#palette, #instant) .row .hint { flex: 1; min-width: 0; color: var(--faint); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(#palette, #instant) .row .tag { flex: none; margin-left: auto; color: var(--dim); font-size: 12px; }
+
+#instant .row.ask .label, #instant .row.none .label { color: var(--dim); }
+#instant .row.sum .label { font-size: 17px; font-weight: 600; }
 
 /* ---- conversation -------------------------------------------------------- */
 #feed { max-height: 420px; overflow-x: hidden; overflow-y: auto; scroll-behavior: smooth; }

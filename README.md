@@ -9,7 +9,7 @@
   <img src="docs/images/bar.png" width="520" alt="The Spotlight AI bar">
 </p>
 
-Press a shortcut, type what you want, and the model does it: runs commands, finds and reads files,
+Press a shortcut and type. Apps, files and sums appear instantly; for anything else the model does it: runs commands, finds and reads files,
 opens apps, reads the document you have open, or looks at your screen. Select text anywhere and a
 small toolbar summarizes or translates it.
 
@@ -26,6 +26,22 @@ unless you turn on web search, which sends search words to a search service and 
 - [Good to know](#good-to-know)
 
 ## What it can do
+
+### Instant results
+
+Apps, files, folders, sums and web addresses are matched as you type, without waiting for the
+model. Press Enter to open the highlighted result.
+
+<p align="center"><img src="docs/images/instant-app.png" width="520" alt="Typing calc finds the Calculator app instantly"></p>
+
+Type a sum and Enter copies the result. It understands `+ - * / ^`, brackets and percentages
+(`15% of 80`, `100 - 20%`).
+
+<p align="center"><img src="docs/images/instant-sum.png" width="520" alt="A sum answered as you type"></p>
+
+Anything that reads like a question or an instruction skips this and goes to the model as usual.
+When a result is offered but you wanted the model, press **Ctrl+Enter**, or arrow down to
+**Ask the model**.
 
 ### Ask your PC to do things
 
@@ -128,6 +144,15 @@ selection was a news article about a city replacing its bus fleet:
 
 <p align="center"><img src="docs/images/toolbar-summarize.png" width="430" alt="A summary of the selected article"></p>
 
+### Replace
+
+Rewrites the selection in place. Click **Replace**, type what should change ("make it more
+formal", "fix the typos", "rename the variable to total"), and press Enter. The model rewrites the
+selected text accordingly and the new version is pasted straight over the selection. Ctrl+Z in the
+app you were working in brings the old text back.
+
+It only works where the selection can be edited, and only on selections up to 24,000 characters.
+
 ### Ask a follow-up
 
 After a summary or translation, type a question underneath. The model still has the full selected
@@ -136,7 +161,10 @@ means.
 
 <p align="center"><img src="docs/images/toolbar-followup.png" width="430" alt="A follow-up question answered under the summary"></p>
 
-**Copy** copies the latest answer. Esc, the ×, or a click anywhere else closes the toolbar.
+The **Replace** button next to an answer pastes that answer over the text you selected, in the
+app you selected it in, which turns a translation into an edit. Replacing only ever pastes into that same window; if it
+cannot get back to it, nothing is pasted and the text is left on your clipboard. **Copy** copies
+the latest answer. Esc, the ×, or a click anywhere else closes the toolbar.
 
 ## Commands
 
@@ -171,7 +199,7 @@ A local model is running real commands on your PC, so every action is checked be
 | | What | Examples |
 |---|---|---|
 | **Runs without asking** | Read-only commands; opening apps, folders and web addresses | listing files, system info, reading a file |
-| **Asks you first** | Anything that changes the PC. Unknown commands are treated this way | deleting, moving, overwriting, installing, ending programs, shutting down, downloading |
+| **Asks you first** | Anything that changes the PC. Unknown commands are treated this way | deleting (to the Recycle Bin), moving, overwriting, installing, ending programs, shutting down, downloading, emptying the Recycle Bin |
 | **Always refused** | Things that could damage Windows, even if you would approve | writing inside `C:\Windows`, Program Files or ProgramData; deleting a whole drive or your profile folders; disk, boot, system-registry, firewall and antivirus tools; asking for administrator rights; encoded commands |
 
 When approval is needed, the bar shows exactly what would run and waits:
@@ -185,6 +213,12 @@ Protected locations are refused outright, and the model is told not to look for 
 > Free up some space by clearing C:\Windows\Temp
 
 <p align="center"><img src="docs/images/blocked.png" width="520" alt="A command on a Windows system folder being blocked"></p>
+
+**Deleting goes to the Recycle Bin.** The model deletes by moving things to the Recycle Bin, so a
+wrong pick can be undone, and it still asks first. It can also show what is in the bin and
+restore from it. Removing items from the bin for good, or emptying it, is possible but always
+asks, with a warning that it cannot be undone. A plain permanent delete command is still asked
+about, and is labelled as skipping the Recycle Bin.
 
 The rules are pattern matching, not a guarantee. Do not run the app as administrator (it drops to
 read-only if you do), and read what you approve.
@@ -223,7 +257,8 @@ By default the app starts with Windows (hidden, in the tray). Turn that off in t
 | Shortcut | What it does |
 |---|---|
 | Alt+` | Open or close the bar |
-| Enter | Send |
+| Enter | Open the highlighted instant result, or send to the model |
+| Ctrl+Enter | Always send to the model |
 | Esc | Stop a running task, or close the bar |
 | Ctrl+N | New conversation |
 | Up / Down | Recall earlier requests |

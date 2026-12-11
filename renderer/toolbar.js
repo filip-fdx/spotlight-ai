@@ -1,9 +1,9 @@
 'use strict';
-/* global tb, markdown */
+/* global tb, markdown, startBackdrop, stopBackdrop */
 const $ = (id) => document.getElementById(id);
 const root = $('root');
 const thread = $('thread');
-const LABELS = { summarize: 'Summarizing', translate: 'Translating to English', ask: 'Thinking' };
+const LABELS = { summarize: 'Summarizing', translate: 'Translating to English', ask: 'Thinking', replace: 'Rewriting' };
 let answerNode = null; // the answer currently being written
 
 function el(tag, className, text) {
@@ -14,7 +14,7 @@ function el(tag, className, text) {
 }
 
 function setPressed(kind) {
-  for (const id of ['summarize', 'translate']) $(id).setAttribute('aria-pressed', String(id === kind));
+  for (const id of ['summarize', 'translate', 'rewrite']) $(id).setAttribute('aria-pressed', String(id === kind || (id === 'rewrite' && kind === 'replace')));
 }
 
 function reset() {
@@ -22,6 +22,8 @@ function reset() {
   $('output').hidden = true;
   $('foot').hidden = true;
   $('note').hidden = true;
+  $('edit').hidden = true;
+  $('instruction').value = '';
   thread.replaceChildren();
   answerNode = null;
   $('ask').value = '';
@@ -39,9 +41,25 @@ function sendQuestion() {
   tb.ask(question);
 }
 
+function sendInstruction() {
+  const instruction = $('instruction').value.trim();
+  if (instruction) tb.rewrite(instruction);
+}
+
+// Replace: first ask what should change; the rewritten text then goes straight over the selection.
+$('rewrite').addEventListener('click', () => {
+  reset();
+  setPressed('replace');
+  $('status').hidden = true;
+  $('output').hidden = false;
+  $('edit').hidden = false;
+  $('instruction').focus();
+});
+$('go').addEventListener('click', sendInstruction);
 $('summarize').addEventListener('click', () => tb.act('summarize'));
 $('translate').addEventListener('click', () => tb.act('translate'));
 $('close').addEventListener('click', () => tb.close());
+$('replace').addEventListener('click', () => tb.replace());
 $('copy').addEventListener('click', () => {
   tb.copy();
   $('copy').textContent = 'Copied';
@@ -50,10 +68,12 @@ $('copy').addEventListener('click', () => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') tb.close();
   else if (e.key === 'Enter' && document.activeElement === $('ask')) sendQuestion();
+  else if (e.key === 'Enter' && document.activeElement === $('instruction')) sendInstruction();
 });
 
-tb.on('tb-show', () => {
+tb.on('tb-show', (d) => {
   reset();
+  startBackdrop(d && d.backdrop);
   document.body.classList.remove('closed', 'closing');
   document.body.classList.add('open');
 });
@@ -64,6 +84,7 @@ tb.on('tb-hide', () => {
     document.body.classList.remove('closing');
     document.body.classList.add('closed');
     reset();
+    stopBackdrop();
   }, 200);
 });
 tb.on('tb-start', ({ kind, question }) => {
@@ -95,6 +116,10 @@ tb.on('tb-text', ({ text, done, note }) => {
     $('foot').hidden = false;
     if (document.hasFocus()) $('ask').focus();
   }
+});
+tb.on('tb-note', ({ text }) => {
+  $('note').textContent = text;
+  $('note').hidden = false;
 });
 tb.on('tb-error', ({ text }) => {
   $('status').hidden = true;

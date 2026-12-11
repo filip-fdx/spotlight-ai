@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, desktopCapturer, Tray, Menu, globalShortcut, ipcMain, screen, nativeImage, safeStorage, shell } = require('electron');
+const { app, BrowserWindow, clipboard, desktopCapturer, Tray, Menu, globalShortcut, ipcMain, screen, nativeImage, safeStorage, shell } = require('electron');
 const path = require('path');
 const { execFile } = require('child_process');
 const fs = require('fs');
@@ -12,6 +12,8 @@ const { createToolbar } = require('./toolbar');
 const documents = require('./document');
 const { createSnipper } = require('./snip');
 const web = require('./web');
+const instant = require('./instant');
+const recycleBin = require('./recyclebin');
 const { migrateUserData } = require('./migrate');
 const { preloadModel, loadedModels, unloadModels, modelCatalog } = require('./warmup');
 
@@ -204,6 +206,7 @@ function systemPrompt() {
     '- To open a website, file or folder use start_process with: Start-Process "<path or URL>"',
     '- Always use absolute Windows paths. Prefer one precise command over many small ones.',
     '- Look before you change: check that a file or folder exists before editing, moving or deleting it.',
+    '- Deleting: ALWAYS delete with move_to_recycle_bin, which can be undone. Never use Remove-Item, del, rd or rm to delete unless the user explicitly asks for a permanent deletion that skips the Recycle Bin. The recycle_bin tool shows what is in the bin, restores items, deletes items from it for good, or empties it.',
     '- Actions that change the PC are shown to the user for approval automatically; just call the tool.',
     '- If a tool result starts with BLOCKED or DECLINED, stop. Never retry it or look for another way around it. Tell the user in one sentence.',
     '- Never modify anything in C:\\Windows, Program Files or ProgramData, and never ask for administrator rights.',
@@ -295,6 +298,7 @@ function createWindow() {
   win.on('blur', () => {
     // Behave like Spotlight: click away to dismiss. But never vanish mid-task or mid-question.
     if (Date.now() - shownAt < 250) return;
+    if (process.env.SPOTLIGHT_AI_KEEP_OPEN) return; // developer aid: keep the bar up while staging screenshots
     if (agent && (agent.busy || pendingConfirms.size)) return;
     hideWindow();
   });
@@ -326,6 +330,7 @@ function showWindow() {
     send('clear', {});
   }
   hiddenAt = 0;
+  instant.warm(); // refresh the app list and file index in the background if they are stale
   shownAt = Date.now();
   win.show();
   win.focus();
@@ -439,6 +444,75 @@ async function readFrontDocumentTool(_args, signal) {
  * user links that run the search in their own browser. The links are built here, not by the
  * model, so they are always well-formed; the bar shows them as buttons under the answer.
  */
+/**
+ * Deleting goes to the Recycle Bin, so a wrong pick by the model can be undone. The model can
+ * also look into the bin, restore from it, and (after the user agrees) delete from it or empty it.
+ */
+const TO_BIN_SPEC = {
+  type: 'function',
+  function: {
+    name: 'move_to_recycle_bin',
+    description: 'Delete files or folders by moving them to the Recycle Bin, where they can be restored. ALWAYS use this to delete. Give the full path of each item; wildcards are not accepted, so list a folder first if you need its contents.',
+    parameters: { type: 'object', properties: { paths: { type: 'array', items: { type: 'string' }, description: 'Absolute paths of the files or folders to delete.' } }, required: ['paths'] },
+  },
+};
+
+async function moveToBinTool(args) {
+  const paths = (Array.isArray(args.paths) ? args.paths : args.path ? [args.path] : []).map(String);
+  const result = await recycleBin.moveToBin(paths, shell);
+  logLine(`RECYCLE moved ${result.done.length}, failed ${result.failed.length}`);
+  const parts = [];
+  if (result.done.length) parts.push(`Moved to the Recycle Bin (can be restored): ${result.done.join('; ')}`);
+  if (result.failed.length) parts.push(`Could not move: ${result.failed.join('; ')}`);
+  return { isError: result.done.length === 0, detail: paths.map((p) => path.basename(p)).join(', '), text: parts.join('\n') || 'Nothing was moved.' };
+}
+
+const BIN_SPEC = {
+  type: 'function',
+  function: {
+    name: 'recycle_bin',
+    description: 'Work with the Windows Recycle Bin. action "list" shows what is in it; "restore" puts named items back where they came from; "delete" removes named items permanently; "empty" removes everything permanently. Use "list" first to get the exact names.',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'restore', 'delete', 'empty'], description: 'What to do.' },
+        names: { type: 'array', items: { type: 'string' }, description: 'For restore and delete: the item names exactly as "list" shows them.' },
+      },
+      required: ['action'],
+    },
+  },
+};
+
+const readableSize = (bytes) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : bytes >= 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : bytes >= 1e3 ? `${Math.round(bytes / 1e3)} KB` : `${bytes} bytes`);
+
+async function recycleBinTool(args) {
+  const action = String(args.action || '');
+  const names = (Array.isArray(args.names) ? args.names : []).map(String);
+  if ((action === 'restore' || action === 'delete') && !names.length) return { text: 'ERROR: name the items. Use action "list" first to see what is in the bin.', isError: true };
+  try {
+    const result = await recycleBin.binAction(action, names);
+    if (result.error) return { text: `ERROR: ${result.error}`, isError: true };
+    if (action === 'list') {
+      if (!result.count) return { text: 'The Recycle Bin is empty.', isError: false };
+      const total = result.items.reduce((sum, item) => sum + (item.size || 0), 0);
+      const lines = result.items.slice(0, 60).map((item) => `- ${item.name} (${readableSize(item.size)}), deleted ${item.deleted} from ${item.from}`);
+      return { isError: false, detail: `${result.count} items`, text: `The Recycle Bin holds ${result.count} item${result.count === 1 ? '' : 's'}, about ${readableSize(total)}:\n${lines.join('\n')}${result.count > 60 ? `\n… and ${result.count - 60} more` : ''}` };
+    }
+    if (action === 'empty') {
+      logLine(`RECYCLE BIN emptied (${result.emptied} items)`);
+      return { isError: false, text: result.emptied ? `Emptied the Recycle Bin: ${result.emptied} item${result.emptied === 1 ? '' : 's'} removed for good.` : 'The Recycle Bin was already empty.' };
+    }
+    logLine(`RECYCLE BIN ${action}: done ${result.done.length}, failed ${result.failed.length}, not found ${result.missing.length}`);
+    const parts = [];
+    if (result.done.length) parts.push(`${action === 'restore' ? 'Restored' : 'Removed for good'}: ${result.done.join('; ')}`);
+    if (result.failed.length) parts.push(`Could not ${action}: ${result.failed.join('; ')}`);
+    if (result.missing.length) parts.push(`Not in the Recycle Bin: ${result.missing.join('; ')}`);
+    return { isError: result.done.length === 0, detail: names.join(', '), text: parts.join('\n') || 'Nothing was changed.' };
+  } catch (err) {
+    return { text: `ERROR: ${err.message}`, isError: true };
+  }
+}
+
 const LINKS_SPEC = {
   type: 'function',
   function: {
@@ -589,7 +663,8 @@ function modelIsLocal() {
 function backdropInfo(bounds, display) {
   const sourceId = screenSources.get(String(display.id)) || screenSources.get('only');
   if (!sourceId) return null;
-  return { sourceId, display: display.bounds, win: { x: bounds.x, y: bounds.y } };
+  // Without bounds the page works out where its window is itself (the toolbar moves when it grows).
+  return { sourceId, display: display.bounds, win: bounds ? { x: bounds.x, y: bounds.y } : null };
 }
 
 function toggleWindow() {
@@ -798,6 +873,13 @@ function wireIpc() {
     agent.run(text.trim().slice(0, 8000), image ? { url: image.url, label: 'an area of my screen that I selected' } : undefined);
   });
   ipcMain.on('drop-image', () => { pendingImage = null; });
+  // Instant results: looked up locally as the user types, never sent to the model.
+  ipcMain.handle('instant', (_e, text) => instant.query(text));
+  ipcMain.handle('instant-run', async (_e, id) => {
+    const result = await instant.run(id, { shell, clipboard });
+    logLine(`[${new Date().toISOString()}] instant: ${result.text}`);
+    return result;
+  });
   ipcMain.on('stop', () => agent.stop());
   ipcMain.on('new-chat', () => { if (!agent.busy) agent.reset(); });
   ipcMain.on('hide', hideWindow);
@@ -910,6 +992,9 @@ app.whenReady().then(() => {
     logLine(`[${new Date().toISOString()}] settings from "${FORMER_NAME}": ${dataMigration}`);
   }
   detectHomeCountry();
+  instant.warm();
+  localTools.register(TO_BIN_SPEC, moveToBinTool);
+  localTools.register(BIN_SPEC, recycleBinTool);
   localTools.register(LINKS_SPEC, searchLinksTool);
   localTools.register(SEARCH_SPEC, webSearchTool, () => !!config.searchKeyEnc);
   localTools.register(READ_PAGE_SPEC, readWebPageTool);
@@ -936,12 +1021,13 @@ app.whenReady().then(() => {
     headers: () => agent.headers(),
     mode: toolbarMode,
     hotkey: () => config.toolbarHotkey,
+    backdrop: (display) => backdropInfo(null, display),
     log: logLine,
   });
   // Developer aid: `--demo-toolbar` shows the toolbar with sample text, without touching the clipboard.
   if (process.argv.includes('--demo-toolbar')) {
     const sample = process.env.SPOTLIGHT_AI_DEMO_TEXT || 'The meeting has been moved to Friday at 10 am, and the report is due on Thursday evening.';
-    setTimeout(() => toolbar.showFor(sample), 2500);
+    setTimeout(() => toolbar.showFor(sample), Number(process.env.SPOTLIGHT_AI_DEMO_DELAY) || 2500);
   }
   buildTray();
   registerHotkey();

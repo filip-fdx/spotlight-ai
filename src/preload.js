@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld('api', {
   getState: () => ipcRenderer.invoke('get-state'),
   saveSettings: (settings) => ipcRenderer.invoke('save-settings', settings),
   command: (name, arg) => ipcRenderer.invoke('command', name, arg),
+  instant: (text) => ipcRenderer.invoke('instant', text),
+  instantRun: (id) => ipcRenderer.invoke('instant-run', id),
   ask: (text, options) => ipcRenderer.send('ask', text, options),
   dropImage: () => ipcRenderer.send('drop-image'),
   stop: () => ipcRenderer.send('stop'),

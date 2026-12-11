@@ -29,10 +29,12 @@ body.toolbar #below { border-radius: 22px; margin-top: 8px; }
 #thread:not(:empty) + .status { margin-top: 10px; }
 #note { margin: 10px 0 0; }
 .foot { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
-#ask {
+#ask, #instruction {
   flex: 1; min-width: 0; height: 32px; padding: 0 14px; border-radius: 16px; border: 0; outline: 0;
   background: rgba(255, 255, 255, 0.09); color: var(--text); font: inherit; font-size: 13.5px; caret-color: #fff; user-select: text;
 }
-#ask::placeholder { color: rgba(255, 255, 255, 0.45); }
-#ask:focus { background: rgba(255, 255, 255, 0.14); }
+#ask::placeholder, #instruction::placeholder { color: rgba(255, 255, 255, 0.45); }
+#ask:focus, #instruction:focus { background: rgba(255, 255, 255, 0.14); }
 .foot .btn { height: 32px; padding: 0 14px; border-radius: 16px; font-size: 13px; flex: none; }
+#edit { margin-top: 0; }
+#edit:not([hidden]) ~ #thread:not(:empty) { margin-top: 12px; }

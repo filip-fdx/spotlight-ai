@@ -409,7 +409,7 @@ function findProtected(segs, ctx) {
 }
 
 function describeRisk(flat) {
-  if (DESTRUCTIVE.test(flat) && /(^|[\s;|&({])(del|erase|rd|rmdir|rm|ri|remove-item|clear-content|clc)\b/.test(flat)) return 'Deletes files or folders';
+  if (DESTRUCTIVE.test(flat) && /(^|[\s;|&({])(del|erase|rd|rmdir|rm|ri|remove-item|clear-content|clc)\b/.test(flat)) return 'Deletes permanently, skipping the Recycle Bin';
   if (/(^|[\s;|&({])(move|mv|mi|move-item|ren|rename|rni|rename-item)\b/.test(flat)) return 'Moves or renames files';
   if (/\b(reg(\.exe)?\s+(add|delete)|hkcu:|hkey_current_user)\b/.test(flat)) return 'Changes your registry settings';
   if (/\b(winget|choco|scoop|npm|pnpm|yarn|pip|pip3|msiexec|dotnet)\b.*\b(install|uninstall|upgrade|update|remove|add|i)\b/.test(flat)) return 'Installs or removes software';
@@ -528,6 +528,25 @@ function classify(tool, args, ctx) {
       const c = checkWritePath(args.path, ctx, { exactMatters: false });
       if (c.level !== 'ok') return guardElevated(out(c.level, 'Create folder', args.path, c.reason));
       return out('allow', 'Create folder', args.path);
+    }
+    case 'move_to_recycle_bin': {
+      const paths = Array.isArray(args.paths) ? args.paths : args.path ? [args.path] : [];
+      const detail = paths.join('\n');
+      if (!paths.length) return out('block', 'Move to Recycle Bin', '', 'no file or folder was named');
+      if (paths.some((p) => /[*?]/.test(String(p)))) return out('block', 'Move to Recycle Bin', detail, 'wildcards are not accepted here; each file or folder must be named');
+      for (const p of paths) {
+        const c = checkWritePath(p, ctx, { exactMatters: true });
+        if (c.level === 'block') return out('block', 'Move to Recycle Bin', detail, c.reason);
+      }
+      return guardElevated(out('confirm', paths.length === 1 ? 'Move to Recycle Bin' : `Move ${paths.length} items to the Recycle Bin`, detail, 'Can be undone: the items go to the Recycle Bin'));
+    }
+    case 'recycle_bin': {
+      const names = Array.isArray(args.names) ? args.names : [];
+      if (args.action === 'list') return out('allow', 'Look in the Recycle Bin', '');
+      if (args.action === 'restore') return guardElevated(out('confirm', 'Restore from the Recycle Bin', names.join('\n'), 'Puts the items back where they were deleted from'));
+      if (args.action === 'delete') return guardElevated(out('confirm', 'Delete from the Recycle Bin for good', names.join('\n'), 'Cannot be undone: these items are removed permanently'));
+      if (args.action === 'empty') return guardElevated(out('confirm', 'Empty the Recycle Bin', 'Everything in the Recycle Bin', 'Cannot be undone: everything in the bin is removed permanently'));
+      return out('block', 'Recycle Bin', String(args.action), 'that is not something the Recycle Bin tool can do');
     }
     case 'search_links':
       // Only builds links for the user to click; nothing is sent anywhere.
