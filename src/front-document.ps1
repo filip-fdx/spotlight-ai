@@ -1,5 +1,5 @@
 # Works out which document or web page is open in the window the user was using
-# (the top-most normal window that is not LM Spotlight itself) and prints one JSON
+# (the top-most normal window that is not Spotlight AI itself) and prints one JSON
 # object describing it:
 #
 #   kind = "word"     a Word document; "text" holds its full text, "path" its file
@@ -9,7 +9,7 @@
 #
 # It reads window titles, the browser's address bar (through the accessibility
 # interface) and, for Word, the document through Word itself. It presses no keys
-# and changes nothing. LM Spotlight passes its own process id in LMS_OWN_PID.
+# and changes nothing. Spotlight AI passes its own process id in LMS_OWN_PID.
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8

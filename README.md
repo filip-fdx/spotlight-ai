@@ -214,7 +214,7 @@ stays on your PC.
 
 ## Good to know
 
-- **Your data stays out of this folder.** Settings, token and log live in `%APPDATA%\LM Spotlight`.
+- **Your data stays out of this folder.** Settings, token and log live in `%APPDATA%\Spotlight AI`.
   When sharing the folder, leave out `node_modules`; `Setup.cmd` recreates it.
 - **The model matters.** A model without tool-use training will struggle to run commands, and small
   models make more mistakes on multi-step tasks.

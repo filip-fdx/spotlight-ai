@@ -9,9 +9,14 @@ const safety = require('./safety');
 const localTools = require('./localtools');
 const { createToolbar } = require('./toolbar');
 const documents = require('./document');
+const { migrateUserData } = require('./migrate');
 const { preloadModel, loadedModels, unloadModels, modelCatalog } = require('./warmup');
 
-app.setName('LM Spotlight');
+const APP_NAME = 'Spotlight AI';
+const FORMER_NAME = 'LM Spotlight'; // what the app was called before; its data folder and startup entry carry over
+app.setName(APP_NAME);
+// A test or development copy (its own --user-data-dir) keeps to its own folder.
+const dataMigration = app.commandLine.hasSwitch('user-data-dir') ? 'none' : migrateUserData(app.getPath('appData'), FORMER_NAME, APP_NAME);
 if (!app.requestSingleInstanceLock()) app.quit();
 
 const WIDTH = 568; // 416px bar + 76px on each side for its shadow
@@ -88,7 +93,7 @@ function setApiKey(key) {
 }
 
 /**
- * Start-at-login entry (HKCU\\...\\Run, value "LM Spotlight").
+ * Start-at-login entry (HKCU\\...\\Run, value "Spotlight AI").
  *
  * Three things matter here, each learned the hard way:
  *  - The entry has its own name. Without one, Electron calls it "electron.app.Electron", which every
@@ -97,7 +102,7 @@ function setApiKey(key) {
  *    a command line that does not start the app.
  *  - A copy started with its own --user-data-dir (a test or development copy) never touches it.
  */
-const LOGIN_ITEM_NAME = 'LM Spotlight';
+const LOGIN_ITEM_NAME = APP_NAME;
 
 function applyAutostart() {
   if (process.platform !== 'win32') return;
@@ -109,6 +114,8 @@ function applyAutostart() {
     if (legacy.some((item) => item.name === 'electron.app.Electron' && item.path.toLowerCase() === process.execPath.toLowerCase())) {
       app.setLoginItemSettings({ openAtLogin: false, path: process.execPath });
     }
+    // The entry written under the app's former name would start a second copy at login.
+    app.setLoginItemSettings({ name: FORMER_NAME, openAtLogin: false, path: process.execPath, args });
     app.setLoginItemSettings({ name: LOGIN_ITEM_NAME, openAtLogin: !!config.autostart, path: process.execPath, args });
     logLine(`[${new Date().toISOString()}] start with Windows: ${config.autostart ? 'on' : 'off'}`);
   } catch (err) {
@@ -400,7 +407,7 @@ async function lookAtScreen(args) {
     const ours = win.getMediaSourceId();
     const windows = await desktopCapturer.getSources({ types: ['window'], thumbnailSize: { width: 1600, height: 1600 } });
     // Sources come front-to-back, so the first one that is not this bar is the app the user was in.
-    const front = windows.find((s) => s.id !== ours && s.name && s.name !== 'LM Spotlight' && !s.thumbnail.isEmpty());
+    const front = windows.find((s) => s.id !== ours && s.name && !s.name.startsWith(APP_NAME) && !s.thumbnail.isEmpty());
     if (front) return asResult(front.thumbnail, `the "${front.name}" window`);
   }
   const display = screen.getDisplayMatching(win.getBounds());
@@ -462,7 +469,7 @@ function trayIcon() {
 
 function buildTray() {
   tray = new Tray(trayIcon());
-  tray.setToolTip(`LM Spotlight (${config.hotkey})`);
+  tray.setToolTip(`Spotlight AI (${config.hotkey})`);
   tray.on('click', showWindow);
   refreshTrayMenu();
 }
@@ -709,6 +716,9 @@ app.on('will-quit', () => {
 
 app.whenReady().then(() => {
   loadConfig();
+  if (dataMigration !== 'none' && dataMigration !== 'already') {
+    logLine(`[${new Date().toISOString()}] settings from "${FORMER_NAME}": ${dataMigration}`);
+  }
   localTools.register(READ_SPEC, readFrontDocumentTool);
   localTools.register(LOOK_SPEC, lookAtScreen);
   agent = new Agent({
@@ -736,7 +746,7 @@ app.whenReady().then(() => {
   });
   // Developer aid: `--demo-toolbar` shows the toolbar with sample text, without touching the clipboard.
   if (process.argv.includes('--demo-toolbar')) {
-    const sample = process.env.LM_SPOTLIGHT_DEMO_TEXT || 'The meeting has been moved to Friday at 10 am, and the report is due on Thursday evening.';
+    const sample = process.env.SPOTLIGHT_AI_DEMO_TEXT || 'The meeting has been moved to Friday at 10 am, and the report is due on Thursday evening.';
     setTimeout(() => toolbar.showFor(sample), 2500);
   }
   buildTray();

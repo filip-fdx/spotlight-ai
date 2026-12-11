@@ -1,5 +1,5 @@
 {
-  "name": "lm-spotlight",
+  "name": "spotlight-ai",
   "version": "1.0.0",
   "description": "Spotlight-style command bar that drives your PC through LM Studio and Desktop Commander",
   "main": "src/main.js",

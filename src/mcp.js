@@ -86,7 +86,7 @@ class DesktopCommander {
       env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
       stderr: 'ignore',
     });
-    const client = new Client({ name: 'lm-spotlight', version: '1.0.0' });
+    const client = new Client({ name: 'spotlight-ai', version: '1.0.0' });
     await client.connect(transport);
     transport.onclose = () => {
       this.client = null;

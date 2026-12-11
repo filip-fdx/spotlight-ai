@@ -153,7 +153,7 @@ async function fetchPage(url, mcp, signal) {
   if (bytes.length > MAX_FILE_BYTES) throw new DocumentError('The page is too large to read.');
   if (type.includes('pdf') || bytes.subarray(0, 5).toString('latin1') === '%PDF-') {
     // A PDF shown in the browser: keep a temporary copy so the PDF reader can open it.
-    const temp = path.join(os.tmpdir(), `lm-spotlight-${process.pid}.pdf`);
+    const temp = path.join(os.tmpdir(), `spotlight-ai-${process.pid}.pdf`);
     fs.writeFileSync(temp, bytes);
     try {
       return { ...(await readThroughCommander(mcp, temp, signal)), title: '' };

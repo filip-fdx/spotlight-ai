@@ -375,8 +375,8 @@ function createToolbar({ settings, headers, mode, log, ensureModel, hotkey }) {
       '$q = [char]34',
       "$dll = '[DllImport(' + $q + 'user32.dll' + $q + ')] public static extern '",
       "$sig = $dll + 'uint GetClipboardSequenceNumber(); ' + $dll + 'short GetAsyncKeyState(int key); ' + $dll + 'void keybd_event(byte key, byte scan, uint flags, System.UIntPtr extra);'",
-      'Add-Type -Namespace LmSpotlight -Name Native -MemberDefinition $sig',
-      '$n = [LmSpotlight.Native]',
+      'Add-Type -Namespace SpotlightAI -Name Native -MemberDefinition $sig',
+      '$n = [SpotlightAI.Native]',
       '$zero = [System.UIntPtr]::Zero',
       '$stdin = New-Object System.IO.StreamReader([Console]::OpenStandardInput())',
       '$next = $stdin.ReadLineAsync()',
@@ -391,7 +391,7 @@ function createToolbar({ settings, headers, mode, log, ensureModel, hotkey }) {
       '  $pressed = $now',
       '  if ($next.IsCompleted) {',
       '    $command = $next.Result',
-      '    if ($command -eq $null) { break }', // our end of the pipe closed: LM Spotlight has quit
+      '    if ($command -eq $null) { break }', // our end of the pipe closed: Spotlight AI has quit
       '    $next = $stdin.ReadLineAsync()',
       "    if ($command -eq 'mask') {",
       '      $n::keybd_event(0xE8, 0, 0, $zero); $n::keybd_event(0xE8, 0, 2, $zero)', // an unassigned key: makes the Alt press "used"

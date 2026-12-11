@@ -1,5 +1,5 @@
 @echo off
-rem One-time setup on a new PC: downloads what LM Spotlight needs into this folder.
+rem One-time setup on a new PC: downloads what Spotlight AI needs into this folder.
 setlocal
 cd /d "%~dp0"
 
@@ -10,7 +10,7 @@ if errorlevel 1 (
   exit /b 1
 )
 
-echo Installing LM Spotlight's components. This downloads about 600 MB and takes a few minutes...
+echo Installing Spotlight AI's components. This downloads about 600 MB and takes a few minutes...
 call npm install --no-fund --no-audit
 if errorlevel 1 (
   echo.
@@ -29,5 +29,5 @@ if not exist "node_modules\electron\dist\electron.exe" (
 )
 
 echo.
-echo Done. Start LM Spotlight with "Start Spotlight.cmd".
+echo Done. Start Spotlight AI with "Start Spotlight.cmd".
 pause

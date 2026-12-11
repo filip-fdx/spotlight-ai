@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Load the model into memory when LM Spotlight starts, so the first request of
+ * Load the model into memory when Spotlight AI starts, so the first request of
  * the day does not have to wait for it.
  *
  * This goes through LM Studio's own command-line tool (`lms`): it waits for LM
