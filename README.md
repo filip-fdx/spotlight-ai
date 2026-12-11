@@ -124,7 +124,7 @@ the most relevant pages and answer with shops and links.
 
 Select text in any app and press **Alt+S**. A small toolbar appears at the mouse pointer.
 
-<p align="center"><img src="docs/images/toolbar.png" width="430" alt="The selection toolbar"></p>
+<p align="center"><img src="docs/images/toolbar.png" width="480" alt="The selection toolbar"></p>
 
 ### Translate
 
@@ -135,14 +135,14 @@ email selected:
 > verzögert sich leider um etwa zwei Wochen, da unser Zulieferer Engpässe gemeldet hat. Wir rechnen
 > mit dem Versand am 24. März und informieren Sie, sobald die Ware unterwegs ist.
 
-<p align="center"><img src="docs/images/toolbar-translate.png" width="430" alt="The German email translated to English"></p>
+<p align="center"><img src="docs/images/toolbar-translate.png" width="480" alt="The German email translated to English"></p>
 
 ### Summarize
 
 Reads the whole selection and writes a short summary in the language of the text. Here the
 selection was a news article about a city replacing its bus fleet:
 
-<p align="center"><img src="docs/images/toolbar-summarize.png" width="430" alt="A summary of the selected article"></p>
+<p align="center"><img src="docs/images/toolbar-summarize.png" width="480" alt="A summary of the selected article"></p>
 
 ### Replace
 
@@ -150,6 +150,8 @@ Rewrites the selection in place. Click **Replace**, type what should change ("ma
 formal", "fix the typos", "rename the variable to total"), and press Enter. The model rewrites the
 selected text accordingly and the new version is pasted straight over the selection. Ctrl+Z in the
 app you were working in brings the old text back.
+
+<p align="center"><img src="docs/images/toolbar-replace.png" width="480" alt="The Replace box asking what should change"></p>
 
 It only works where the selection can be edited, and only on selections up to 24,000 characters.
 
@@ -159,7 +161,7 @@ After a summary or translation, type a question underneath. The model still has 
 text, and it can also explain things from its own knowledge, such as what a term or a line of code
 means.
 
-<p align="center"><img src="docs/images/toolbar-followup.png" width="430" alt="A follow-up question answered under the summary"></p>
+<p align="center"><img src="docs/images/toolbar-followup.png" width="480" alt="A follow-up question answered under the summary"></p>
 
 The **Replace** button next to an answer pastes that answer over the text you selected, in the
 app you selected it in, which turns a translation into an edit. Replacing only ever pastes into that same window; if it
