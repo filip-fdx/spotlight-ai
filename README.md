@@ -1,4 +1,4 @@
-<h1 align="center">LM Spotlight</h1>
+<h1 align="center">Spotlight AI</h1>
 
 <p align="center">
   A Spotlight-style command bar for Windows, powered by a model running on your own PC in
@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/bar.png" width="520" alt="The LM Spotlight bar">
+  <img src="docs/images/bar.png" width="520" alt="The Spotlight AI bar">
 </p>
 
 Press a shortcut, type what you want, and the model does it: runs commands, finds and reads files,
