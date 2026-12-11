@@ -76,10 +76,18 @@ can take a picture of the window you were in and answer from it. This needs a mo
 ### Ask about an area of the screen
 
 Press **Alt+A** (or type `/snip`). The screen freezes and dims; drag a rectangle around what you
-mean, such as a product in a photo, a chart or an error message. The bar opens with that picture
-attached. Type a question, or press Enter to ask what it is. This needs a model with vision.
+mean, such as a product in a photo, a chart or an error message. Esc or a right-click cancels.
 
-> Where can I buy this?
+<p align="center"><img src="docs/images/snip-select.png" width="720" alt="Dragging a rectangle around a product on a shop page"></p>
+
+The bar opens with that picture attached. Type a question, or press Enter to ask what it is.
+Clicking the thumbnail removes it. This needs a model with vision.
+
+<p align="center"><img src="docs/images/snip-attached.png" width="520" alt="The bar with the selected area attached"></p>
+
+> Where can I buy these?
+
+<p align="center"><img src="docs/images/snip-answer.png" width="520" alt="The model names the product, reads the price in the picture and offers search buttons"></p>
 
 The model reads any brand, model name or text in the picture and says what it shows. Under the
 answer you get buttons that search for it in your browser: Google, shopping results, Amazon, eBay
