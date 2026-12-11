@@ -1,0 +1,16 @@
+{
+  "name": "lm-spotlight",
+  "version": "1.0.0",
+  "description": "Spotlight-style command bar that drives your PC through LM Studio and Desktop Commander",
+  "main": "src/main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@wonderwhy-er/desktop-commander": "^0.3.6",
+    "electron": "^45.7.0"
+  }
+}

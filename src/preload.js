@@ -1,0 +1,20 @@
+'use strict';
+const { contextBridge, ipcRenderer } = require('electron');
+
+const EVENTS = ['shown', 'clear', 'hiding', 'hidden', 'open-settings', 'state', 'busy', 'status', 'step', 'answer', 'error', 'confirm', 'confirm-closed'];
+
+contextBridge.exposeInMainWorld('api', {
+  getState: () => ipcRenderer.invoke('get-state'),
+  saveSettings: (settings) => ipcRenderer.invoke('save-settings', settings),
+  command: (name, arg) => ipcRenderer.invoke('command', name, arg),
+  ask: (text) => ipcRenderer.send('ask', text),
+  stop: () => ipcRenderer.send('stop'),
+  newChat: () => ipcRenderer.send('new-chat'),
+  hide: () => ipcRenderer.send('hide'),
+  resize: (height) => ipcRenderer.send('resize', height),
+  setModel: (model) => ipcRenderer.send('set-model', model),
+  confirmReply: (id, ok) => ipcRenderer.send('confirm-reply', { id, ok }),
+  on: (event, handler) => {
+    if (EVENTS.includes(event)) ipcRenderer.on(event, (_e, data) => handler(data));
+  },
+});

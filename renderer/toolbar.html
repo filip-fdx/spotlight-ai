@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+  <title>LM Spotlight toolbar</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="toolbar.css">
+</head>
+<body class="closed toolbar">
+  <div id="root">
+    <div id="stage">
+      <header class="pill glass">
+        <button id="summarize" class="action">
+          <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 5.500h12M4 10h12M4 14.500h7"/></svg>
+          <span>Summarize</span>
+        </button>
+        <span class="divider" aria-hidden="true"></span>
+        <button id="translate" class="action">
+          <svg viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h8M7 3.500V5M9.500 5C9 8 6.500 10.500 3.500 11.500M5 7.500c.800 1.700 2.400 3.200 4.500 4"/><path d="M10.500 17l3.250-7.500L17 17M11.600 14.500h4.300"/></svg>
+          <span>Translate</span>
+        </button>
+        <button id="close" class="x" title="Close" aria-label="Close">
+          <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        </button>
+      </header>
+
+      <main id="below" class="glass">
+        <section id="output" hidden>
+          <div id="thread"></div>
+          <div id="status" class="status"></div>
+          <p id="note" class="help" hidden></p>
+          <div id="foot" class="foot" hidden>
+            <input id="ask" type="text" placeholder="Ask a follow-up" autocomplete="off" spellcheck="false" aria-label="Ask a follow-up">
+            <button id="copy" class="btn">Copy</button>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+  <script src="markdown.js"></script>
+  <script src="toolbar.js"></script>
+</body>
+</html>

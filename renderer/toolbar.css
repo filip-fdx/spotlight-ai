@@ -1,0 +1,38 @@
+/* Selection toolbar: same glass as the Spotlight bar (style.css), smaller. */
+body.toolbar { --pad: 48px; }
+/* a tighter shadow than the big bar, so the invisible margin around the toolbar stays small */
+body.toolbar .glass { box-shadow: 0 12px 26px rgba(0, 0, 0, 0.4), 0 3px 8px rgba(0, 0, 0, 0.26); }
+body.toolbar #stage { transform-origin: 50% 22px; }
+
+body.toolbar .pill { height: 44px; padding: 0 6px; border-radius: 22px; gap: 2px; width: fit-content; margin: 0 auto; }
+
+.action {
+  display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 17px;
+  background: none; color: var(--text); font-size: 14px; font-weight: 500; transition: background 0.15s, transform 0.15s;
+}
+.action:hover { background: rgba(255, 255, 255, 0.12); }
+.action:active { transform: scale(0.95); }
+.action svg { flex: none; opacity: 0.85; }
+.action[aria-pressed='true'] { background: rgba(255, 255, 255, 0.16); }
+.divider { width: 1px; height: 18px; background: rgba(255, 255, 255, 0.14); }
+.x { width: 30px; height: 30px; margin-left: 2px; display: grid; place-items: center; border-radius: 50%; background: none; color: var(--faint); }
+.x:hover { background: rgba(255, 255, 255, 0.12); color: var(--text); }
+
+body.toolbar #below { border-radius: 22px; margin-top: 8px; }
+#output { padding: 15px 18px 14px; }
+#thread { max-height: 320px; overflow-y: auto; padding-right: 4px; display: grid; gap: 10px; }
+#thread:empty { display: none; }
+#thread .a { font-size: 14px; }
+#thread .a.error { color: #ffb9b9; }
+#thread .q { font-size: 12.5px; color: var(--faint); padding-top: 10px; border-top: 1px solid var(--line); }
+#output .status { margin-top: 2px; }
+#thread:not(:empty) + .status { margin-top: 10px; }
+#note { margin: 10px 0 0; }
+.foot { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+#ask {
+  flex: 1; min-width: 0; height: 32px; padding: 0 14px; border-radius: 16px; border: 0; outline: 0;
+  background: rgba(255, 255, 255, 0.09); color: var(--text); font: inherit; font-size: 13.5px; caret-color: #fff; user-select: text;
+}
+#ask::placeholder { color: rgba(255, 255, 255, 0.45); }
+#ask:focus { background: rgba(255, 255, 255, 0.14); }
+.foot .btn { height: 32px; padding: 0 14px; border-radius: 16px; font-size: 13px; flex: none; }
