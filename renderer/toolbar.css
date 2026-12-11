@@ -38,3 +38,15 @@ body.toolbar #below { border-radius: 22px; margin-top: 8px; }
 .foot .btn { height: 32px; padding: 0 14px; border-radius: 16px; font-size: 13px; flex: none; }
 #edit { margin-top: 0; }
 #edit:not([hidden]) ~ #thread:not(:empty) { margin-top: 12px; }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.presets button {
+  height: 28px; padding: 0 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.09); color: var(--text);
+  font-size: 12.5px; transition: background 0.15s, transform 0.15s;
+}
+.presets button:hover { background: rgba(255, 255, 255, 0.18); }
+.presets button:active { transform: scale(0.95); }
+#thread .before {
+  font-size: 12.5px; color: var(--faint); white-space: pre-wrap; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden;
+}
+#thread .before::before { content: 'Before'; display: block; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.7; margin-bottom: 3px; }

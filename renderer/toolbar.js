@@ -5,6 +5,7 @@ const root = $('root');
 const thread = $('thread');
 const LABELS = { summarize: 'Summarizing', translate: 'Translating to English', ask: 'Thinking', replace: 'Rewriting' };
 let answerNode = null; // the answer currently being written
+let rewriting = false; // the thread shows a Rewrite: the box underneath changes the pasted text again
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -28,6 +29,10 @@ function reset() {
   answerNode = null;
   $('ask').value = '';
   $('copy').textContent = 'Copy';
+  rewriting = false;
+  $('ask').placeholder = 'Ask a follow-up';
+  $('replace').hidden = false;
+  $('presets').hidden = true;
 }
 
 function scrollDown() {
@@ -38,7 +43,8 @@ function sendQuestion() {
   const question = $('ask').value.trim();
   if (!question) return;
   $('ask').value = '';
-  tb.ask(question);
+  if (rewriting) tb.rewrite(question);
+  else tb.ask(question);
 }
 
 function sendInstruction() {
@@ -53,6 +59,7 @@ $('rewrite').addEventListener('click', () => {
   $('status').hidden = true;
   $('output').hidden = false;
   $('edit').hidden = false;
+  $('presets').hidden = !$('presets').childElementCount;
   $('instruction').focus();
 });
 $('go').addEventListener('click', sendInstruction);
@@ -73,6 +80,12 @@ document.addEventListener('keydown', (e) => {
 
 tb.on('tb-show', (d) => {
   reset();
+  $('presets').replaceChildren(...((d && d.presets) || []).map((preset) => {
+    const button = el('button', null, preset.label);
+    button.title = preset.instruction;
+    button.addEventListener('click', () => tb.rewrite(preset.instruction, preset.label));
+    return button;
+  }));
   startBackdrop(d && d.backdrop);
   document.body.classList.remove('closed', 'closing');
   document.body.classList.add('open');
@@ -87,12 +100,20 @@ tb.on('tb-hide', () => {
     stopBackdrop();
   }, 200);
 });
-tb.on('tb-start', ({ kind, question }) => {
-  if (kind === 'ask') {
+tb.on('tb-start', ({ kind, question, follow, before }) => {
+  if (kind === 'ask' || (kind === 'replace' && follow)) {
     thread.append(el('div', 'q', question)); // a follow-up continues the thread
   } else {
-    reset(); // Summarize / Translate start over
+    reset(); // Summarize / Translate / Rewrite start over
     setPressed(kind);
+    if (kind === 'replace') {
+      // Rewrite: what was selected, what was asked, then (below) what it became
+      rewriting = true;
+      $('ask').placeholder = 'Change something else';
+      $('replace').hidden = true;
+      if (before) thread.append(el('div', 'before', before));
+      if (question) thread.append(el('div', 'q', question));
+    }
   }
   answerNode = null;
   $('output').hidden = false;

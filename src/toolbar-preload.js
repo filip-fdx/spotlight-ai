@@ -8,7 +8,7 @@ contextBridge.exposeInMainWorld('tb', {
   close: () => ipcRenderer.send('tb-close'),
   copy: () => ipcRenderer.send('tb-copy'),
   replace: () => ipcRenderer.send('tb-replace'),
-  rewrite: (instruction) => ipcRenderer.send('tb-rewrite', instruction),
+  rewrite: (instruction, label) => ipcRenderer.send('tb-rewrite', instruction, label),
   ask: (question) => ipcRenderer.send('tb-ask', question),
   resize: (height) => ipcRenderer.send('tb-resize', height),
   on: (event, handler) => {

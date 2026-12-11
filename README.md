@@ -144,16 +144,30 @@ selection was a news article about a city replacing its bus fleet:
 
 <p align="center"><img src="docs/images/toolbar-summarize.png" width="480" alt="A summary of the selected article"></p>
 
-### Replace
+### Rewrite
 
-Rewrites the selection in place. Click **Replace**, type what should change ("make it more
-formal", "fix the typos", "rename the variable to total"), and press Enter. The model rewrites the
-selected text accordingly and the new version is pasted straight over the selection. Ctrl+Z in the
-app you were working in brings the old text back.
+Rewrites the selection in place. Click **Rewrite**, then either pick a preset (**Fix grammar**,
+**Make formal**, **Shorten**) or type what should change ("rename the variable to total", "make it
+friendlier") and press Enter.
 
-<p align="center"><img src="docs/images/toolbar-replace.png" width="480" alt="The Replace box asking what should change"></p>
+<p align="center"><img src="docs/images/toolbar-rewrite.png" width="480" alt="The Rewrite box with its presets"></p>
 
-It only works where the selection can be edited, and only on selections up to 24,000 characters.
+The model rewrites the selected text and the new version is pasted straight over the selection.
+The toolbar stays open and shows what was there before and what it became. Type another change
+underneath and the pasted text is rewritten again. Ctrl+Z in the app you were working in brings the
+previous version back.
+
+<p align="center"><img src="docs/images/toolbar-rewrite-result.png" width="480" alt="The toolbar after a rewrite, showing the text before and after"></p>
+
+Good to know:
+
+- It only works where the selection can be edited, and on selections up to 24,000 characters.
+- A further change selects the pasted text again from the cursor, so do not type or move the
+  cursor in your document in between. Pasted text longer than 3,000 characters cannot be changed
+  again this way; select it and press Alt+S instead.
+- In Word, a selection that runs to the end of a line keeps its paragraph formatting.
+- The presets come from `rewritePresets` in the settings file: a list of
+  `{ "label": "...", "instruction": "..." }` entries, up to eight.
 
 ### Ask a follow-up
 
@@ -287,6 +301,7 @@ Tray icon → **Open settings and log folder** → `config.json`. Restart the ap
 | `preloadModel` | `false` | Load the model when the app starts |
 | `keepConversationSeconds` | `20` | Reopening the bar sooner than this continues the conversation |
 | `maxSteps` | `20` | Most tool steps per request |
+| `rewritePresets` | Fix grammar, Make formal, Shorten | One-click choices under the toolbar's Rewrite button |
 
 `activity.log` in the same folder records each request, the tools that ran and the answers. It
 stays on your PC.

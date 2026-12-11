@@ -38,6 +38,12 @@ const DEFAULTS = {
   searchLinks: [], // your own search links, e.g. [{ "name": "Idealo", "url": "https://www.idealo.de/preisvergleich/MainSearchProductCategory.html?q={query}" }]; empty uses the built-in set
   searchKeyEnc: '', // Brave Search API key (encrypted); web search is offered to the model only when this is set
   maxSteps: 20,
+  // One-click choices under the toolbar's Rewrite button: a short label and what the model is told to do.
+  rewritePresets: [
+    { label: 'Fix grammar', instruction: 'Fix spelling, grammar and punctuation. Change nothing else.' },
+    { label: 'Make formal', instruction: 'Rewrite it in a formal, professional tone. Keep the meaning, the language and the paragraphs.' },
+    { label: 'Shorten', instruction: 'Make each paragraph shorter without losing the key points. Keep the language and the same paragraphs.' },
+  ],
   preloadModel: false, // true loads the model into memory when the app starts (at login)
   modelIdleSeconds: 600, // the model is unloaded after this long without a request; 0 leaves that to LM Studio
   modelContext: {}, // context size in tokens per model, e.g. { "qwen/qwen3.5-9b": 32768 }; a model not listed uses LM Studio's saved setting (set with /context)
@@ -1022,6 +1028,7 @@ app.whenReady().then(() => {
     mode: toolbarMode,
     hotkey: () => config.toolbarHotkey,
     backdrop: (display) => backdropInfo(null, display),
+    presets: () => config.rewritePresets,
     log: logLine,
   });
   // Developer aid: `--demo-toolbar` shows the toolbar with sample text, without touching the clipboard.
