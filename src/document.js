@@ -277,4 +277,4 @@ async function fitToModel(doc, { settings, headers, onProgress, signal }) {
   return { text: `${intro}\n\n${notes.join('\n\n')}`, condensed: true, parts: parts.length };
 }
 
-module.exports = { readFrontDocument, fitToModel, DocumentError, htmlToText, docxToText, splitText, detectFront };
+module.exports = { readFrontDocument, fitToModel, fetchPage, DocumentError, htmlToText, docxToText, splitText, detectFront };

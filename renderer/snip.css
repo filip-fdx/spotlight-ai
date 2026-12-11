@@ -1,0 +1,37 @@
+/* Area selection: the frozen screen, dimmed, with the selected rectangle left bright. */
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  cursor: crosshair;
+  user-select: none;
+  font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+}
+#shot { position: fixed; inset: 0; width: 100%; height: 100%; }
+#dim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.42); }
+body.selecting #dim { display: none; }
+
+/* The huge shadow dims everything outside the rectangle. */
+#selection {
+  position: fixed;
+  border: 1.5px solid rgba(255, 255, 255, 0.95);
+  border-radius: 3px;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.5);
+}
+#size {
+  position: absolute; left: 0; top: 100%; margin-top: 8px; padding: 3px 9px; border-radius: 10px;
+  background: rgba(12, 12, 15, 0.9); color: rgba(255, 255, 255, 0.85); font-size: 12px; white-space: nowrap;
+}
+
+#hint {
+  position: fixed; top: 34px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 14px; height: 44px; padding: 0 22px; border-radius: 22px;
+  background: linear-gradient(180deg, rgba(8, 8, 10, 0.95), rgba(34, 34, 39, 0.92));
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.4);
+  color: #fff; font-size: 14px; font-weight: 500; pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+#hint span { color: rgba(255, 255, 255, 0.5); font-weight: 400; }
+body.selecting #hint { opacity: 0; }

@@ -88,16 +88,24 @@ async function openApp(args) {
 
 const HANDLERS = { open_app: openApp };
 
-/** Add a tool implemented elsewhere (the main process adds look_at_screen). */
-function register(spec, handler) {
+const AVAILABLE = {}; // tool name -> function saying whether the tool is offered right now
+
+/**
+ * Add a tool implemented elsewhere (the main process adds several).
+ * `available` can switch it off, for example web search when no search key is set.
+ */
+function register(spec, handler, available) {
   SPECS.push(spec);
   HANDLERS[spec.function.name] = handler;
+  if (available) AVAILABLE[spec.function.name] = available;
 }
 
+const offered = (name) => name in HANDLERS && (!AVAILABLE[name] || AVAILABLE[name]());
+
 module.exports = {
-  specs: SPECS,
+  get specs() { return SPECS.filter((s) => offered(s.function.name)); },
   register,
-  has: (name) => name in HANDLERS,
+  has: offered,
   call: (name, args, signal) => HANDLERS[name](args || {}, signal),
   findApp,
   startApps,

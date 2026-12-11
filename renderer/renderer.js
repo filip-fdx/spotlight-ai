@@ -18,6 +18,7 @@ let state = { models: [], model: '', busy: false };
 let busy = false;
 let turn = null; // DOM nodes of the turn in progress
 let confirmReq = null;
+let attachment = false; // a selected screen area is waiting to be sent
 let confirmShownAt = 0;
 let lastError = false;
 const past = [];
@@ -45,7 +46,7 @@ function scrollDown() {
 /** Keep the placeholder and the clear button in step with whether a conversation is on screen. */
 function syncBar() {
   const talking = feed.children.length > 0;
-  prompt.placeholder = busy ? '' : talking ? 'Ask a follow-up' : 'Ask anything';
+  prompt.placeholder = busy ? '' : attachment ? 'Ask about this picture, or just press Enter' : talking ? 'Ask a follow-up' : 'Ask anything';
   $('clear').hidden = busy || !talking;
 }
 
@@ -58,8 +59,14 @@ function clearFeed() {
   syncBar();
 }
 
-function startTurn(question) {
+function startTurn(question, pictureUrl) {
   const node = el('div', 'turn');
+  if (pictureUrl) {
+    const picture = el('img', 'shot');
+    picture.src = pictureUrl;
+    picture.alt = 'The selected area of the screen';
+    node.append(picture);
+  }
   const q = el('div', 'q', question);
   const steps = el('div', 'steps');
   const status = el('div', 'status', 'Thinking…');
@@ -71,16 +78,26 @@ function startTurn(question) {
   scrollDown();
 }
 
+/** Show or remove the picture waiting to go out with the next request. */
+function setAttachment(url) {
+  attachment = !!url;
+  $('attachment').hidden = !url;
+  if (url) $('attachment-img').src = url;
+  syncBar();
+}
+
 function ask() {
-  const text = prompt.value.trim();
+  let text = prompt.value.trim();
+  if (!text && attachment) text = 'What is this? Tell me what it is and what you know about it.';
   if (!text || busy) return;
   closeSheets();
   lastError = false;
   past.unshift(text);
   pastIndex = -1;
   prompt.value = '';
-  startTurn(text);
-  api.ask(text);
+  startTurn(text, attachment ? $('attachment-img').src : null);
+  api.ask(text, { withImage: attachment });
+  setAttachment(null);
 }
 
 function renderStep(s) {
@@ -175,6 +192,8 @@ function toggleSettings(force) {
   $('set-url').value = state.baseUrl || '';
   $('set-key').value = '';
   $('set-key').placeholder = state.hasApiKey ? 'Saved. Leave blank to keep it' : 'Paste token';
+  $('set-search').value = '';
+  $('set-search').placeholder = state.hasSearchKey ? 'Saved. Leave blank to keep it' : 'Brave Search API key';
   $('set-auto').checked = !!state.autostart;
   $('set-msg').textContent = '';
   panel.hidden = false;
@@ -184,7 +203,7 @@ function toggleSettings(force) {
 async function saveSettings() {
   $('set-save').disabled = true;
   $('set-msg').textContent = 'Checking connection…';
-  const next = await api.saveSettings({ baseUrl: $('set-url').value, apiKey: $('set-key').value, autostart: $('set-auto').checked });
+  const next = await api.saveSettings({ baseUrl: $('set-url').value, apiKey: $('set-key').value, searchKey: $('set-search').value, autostart: $('set-auto').checked });
   $('set-save').disabled = false;
   applyState(next);
   if (next.models.length) {
@@ -303,6 +322,11 @@ async function startBackdrop(info) {
 $('set-save').addEventListener('click', saveSettings);
 $('stop').addEventListener('click', () => api.stop());
 $('clear').addEventListener('click', newChat);
+$('attachment').addEventListener('click', () => {
+  api.dropImage();
+  setAttachment(null);
+  prompt.focus();
+});
 $('allow').addEventListener('click', () => answerConfirm(true));
 $('deny').addEventListener('click', () => answerConfirm(false));
 
@@ -349,10 +373,16 @@ api.on('hiding', () => {
 api.on('hidden', () => {
   document.body.classList.remove('closing');
   document.body.classList.add('closed');
+  setAttachment(null); // an unsent picture is dropped when the bar closes
   stopBackdrop();
 });
 api.on('open-settings', () => toggleSettings(true));
 api.on('clear', () => { if (!busy) clearFeed(); });
+api.on('attach', (d) => {
+  closeSheets();
+  setAttachment(d.url);
+  prompt.focus();
+});
 api.on('state', applyState);
 api.on('busy', (d) => {
   busy = d.busy;
@@ -372,6 +402,25 @@ api.on('status', (d) => {
   }
 });
 api.on('step', renderStep);
+// Search buttons offered by the model: built by the app, opened in the default browser.
+api.on('links', ({ query, items, label }) => {
+  if (!turn) return;
+  // One row per search, so asking about two products keeps both sets of buttons (a repeat of the same search replaces its row).
+  for (const old of turn.node.querySelectorAll('.links')) if (old.dataset.query === query) old.remove();
+  const row = el('div', 'links');
+  row.dataset.query = query;
+  row.append(el('span', 'links-label', label || `Search for ${query}`));
+  for (const item of items) {
+    const a = el('a', 'chip', item.name);
+    a.href = item.url;
+    a.target = '_blank';
+    a.rel = 'noreferrer';
+    a.title = item.url;
+    row.append(a);
+  }
+  turn.node.append(row);
+  scrollDown();
+});
 api.on('answer', (d) => renderAnswer(d, false));
 api.on('error', (d) => {
   lastError = true;

@@ -5,7 +5,13 @@ const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&l
 
 /** Tiny markdown: code blocks, inline code, bold, bullet lists, paragraphs. Input is escaped first. */
 function markdown(src) {
-  const inline = (s) => escapeHtml(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  // Links open in the default browser (the app's window handler allows http and https only).
+  const link = (url, text) => `<a href="${url}" target="_blank" rel="noreferrer">${text}</a>`;
+  const inline = (s) => escapeHtml(s)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_m, text, url) => link(url, text))
+    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+[^\s<).,;:!?])/g, (_m, before, url) => before + link(url, url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 48)));
   return src
     .split(/```/)
     .map((part, i) => {

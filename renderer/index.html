@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:">
   <title>Spotlight AI</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -11,6 +11,7 @@
     <div id="stage">
       <header class="pill glass">
         <div class="backdrop" aria-hidden="true"><canvas></canvas></div>
+        <button id="attachment" title="Remove the picture" aria-label="Remove the attached picture" hidden><img id="attachment-img" alt=""></button>
         <input id="prompt" type="text" placeholder="Ask anything" autocomplete="off" spellcheck="false" aria-label="Ask">
         <button id="clear" class="stop" title="Clear (Ctrl+N)" aria-label="Clear conversation" hidden>
           <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
@@ -31,6 +32,10 @@
           <label>Server address
             <input id="set-url" type="text" autocomplete="off" spellcheck="false">
           </label>
+          <label>Web search key (optional)
+            <input id="set-search" type="password" autocomplete="off" placeholder="Brave Search API key">
+          </label>
+          <p class="help">Lets the model search the web, for example for prices and where to buy something. Without it, it opens a browser search instead.</p>
           <label class="row"><input id="set-auto" type="checkbox"> Start with Windows</label>
           <div class="actions">
             <span id="set-msg" class="help"></span>

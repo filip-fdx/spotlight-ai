@@ -13,7 +13,8 @@ Press a shortcut, type what you want, and the model does it: runs commands, find
 opens apps, reads the document you have open, or looks at your screen. Select text anywhere and a
 small toolbar summarizes or translates it.
 
-Everything runs locally. Nothing leaves your machine except requests to your own LM Studio server.
+Everything runs locally. Nothing leaves your machine except requests to your own LM Studio server,
+unless you turn on web search, which sends search words to a search service and loads the pages it reads.
 
 - [What it can do](#what-it-can-do)
 - [The selection toolbar](#the-selection-toolbar)
@@ -72,6 +73,29 @@ can take a picture of the window you were in and answer from it. This needs a mo
 
 <p align="center"><img src="docs/images/screen.png" width="520" alt="An answer based on a picture of the window in front"></p>
 
+### Ask about an area of the screen
+
+Press **Alt+A** (or type `/snip`). The screen freezes and dims; drag a rectangle around what you
+mean, such as a product in a photo, a chart or an error message. The bar opens with that picture
+attached. Type a question, or press Enter to ask what it is. This needs a model with vision.
+
+> Where can I buy this?
+
+The model reads any brand, model name or text in the picture and says what it shows. Under the
+answer you get buttons that search for it in your browser: Google, shopping results, Amazon, eBay
+and video reviews. Nothing is sent anywhere until you click one, and the picture itself never
+leaves your PC.
+
+The same buttons appear whenever you ask where to buy something or to look something up, with or
+without a picture.
+
+> Where can I buy a Sony WH-1000XM5?
+
+<p align="center"><img src="docs/images/search-links.png" width="520" alt="Search buttons under the answer"></p>
+
+With an optional web search key (see [Setup](#setup)) the model can also search by itself, read
+the most relevant pages and answer with shops and links.
+
 ## The selection toolbar
 
 Select text in any app and press **Alt+S**. A small toolbar appears at the mouse pointer.
@@ -118,8 +142,9 @@ to the model.
 | `/models` | Choose which model answers |
 | `/context` | Context size for the model in use, saved per model |
 | `/eject` | Unload the model from memory |
+| `/snip` | Select an area of the screen to ask about |
 | `/clear` | Start a new conversation |
-| `/settings` | Token, server address, start with Windows |
+| `/settings` | Token, server address, web search key, start with Windows |
 
 `/models` lists what LM Studio has downloaded and shows which model is in use, which is in memory,
 and any that LM Studio does not list as trained for tool use.
@@ -174,6 +199,12 @@ read-only if you do), and read what you approve.
 4. If LM Studio requires an API token, the bar says so: click **Add token** and paste one
    (LM Studio: Developer → Server Settings → Manage Tokens). It is stored encrypted on this PC.
 
+**Optional: web search.** Out of the box the app gives you search buttons that open in your
+browser. To let the model read search results itself (prices, where to buy, current facts),
+get a key for the [Brave Search API](https://brave.com/search/api/) and paste it under
+**Web search key** in `/settings`. It is stored encrypted on this PC. Search engines block
+automated requests that come without a key, which is why one is needed.
+
 The app picks a model by itself the first time: the one already in memory, otherwise the first one
 trained for tool use. Change it with `/models`.
 
@@ -189,6 +220,7 @@ By default the app starts with Windows (hidden, in the tray). Turn that off in t
 | Ctrl+N | New conversation |
 | Up / Down | Recall earlier requests |
 | Alt+S | Toolbar for the selected text |
+| Alt+A | Select an area of the screen to ask about |
 
 The bar opens empty unless you reopen it within 20 seconds of closing it.
 
@@ -201,6 +233,8 @@ Tray icon → **Open settings and log folder** → `config.json`. Restart the ap
 | `baseUrl` | `http://localhost:1234/v1` | LM Studio server address |
 | `hotkey` | ``Alt+` `` | Shortcut for the bar |
 | `toolbarHotkey` | `Alt+S` | Shortcut for the selection toolbar |
+| `searchLinks` | `[]` | Your own search buttons, as `{ "name", "url" }` with `{query}` in the address; empty uses the built-in set |
+| `snipHotkey` | `Alt+A` | Shortcut for selecting an area of the screen |
 | `toolbarTrigger` | `hotkey` | `hotkey`, `copy` (whenever you copy text) or `off` |
 | `autostart` | `true` | Start with Windows |
 | `modelIdleSeconds` | `600` | Unload the model after this long unused; `0` leaves it to LM Studio |
@@ -220,6 +254,7 @@ stays on your PC.
   models make more mistakes on multi-step tasks.
 - **Web pages** are fetched without your browser's login, so pages behind a sign-in cannot be read.
   Select the text and press Alt+S instead.
+- **Web pages the model reads:** pages found by a search, or whose address you typed, are read without asking. Any other address the model comes up with needs your approval first.
 - **Scanned PDFs** contain pictures of text. Use the screen feature for those.
 - **Antivirus:** the app uses small PowerShell helpers (to copy your selection, watch the clipboard
   counter and find the document in front) and contains a list of dangerous commands to block. Some

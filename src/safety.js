@@ -529,6 +529,22 @@ function classify(tool, args, ctx) {
       if (c.level !== 'ok') return guardElevated(out(c.level, 'Create folder', args.path, c.reason));
       return out('allow', 'Create folder', args.path);
     }
+    case 'search_links':
+      // Only builds links for the user to click; nothing is sent anywhere.
+      return out('allow', 'Search links', args.query);
+    case 'web_search': {
+      const query = String(args.query || '');
+      // Search words go to an outside service, so anything long or shaped like data is shown first.
+      if (query.length > 200 || /[\r\n]/.test(query)) return out('confirm', 'Search the web', query.slice(0, 600), 'Sends an unusually long search to the search service');
+      return out('allow', 'Search the web', query);
+    }
+    case 'read_web_page': {
+      const url = String(args.url || '');
+      if (!/^https?:\/\//i.test(url)) return out('block', 'Read web page', url, 'only http and https addresses can be read');
+      // Pages found by a search, or given by the user, are read freely. Any other address was made up by the model.
+      if (ctx.isKnownUrl && ctx.isKnownUrl(url)) return out('allow', 'Read web page', url);
+      return out('confirm', 'Read web page', url, 'Opens an address that did not come from you or from a search');
+    }
     case 'read_front_document':
       return out('allow', 'Read document', 'the document or page in front');
     case 'look_at_screen':

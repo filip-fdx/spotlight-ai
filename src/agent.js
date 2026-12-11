@@ -107,7 +107,11 @@ class Agent {
     for (let i = this.history.length - 1; i >= 0; i--) {
       if (!hasImage(this.history[i])) continue;
       if (!kept) kept = true;
-      else this.history[i] = { role: 'user', content: keepNewest ? IMAGE_GONE : NO_VISION };
+      else {
+        const said = (this.history[i].content.find((part) => part.type === 'text') || {}).text || '';
+        const own = this.history[i].fromUser ? `${said}\n\n` : '';
+        this.history[i] = { role: 'user', content: own + (keepNewest ? IMAGE_GONE : NO_VISION) };
+      }
     }
   }
 
@@ -123,7 +127,7 @@ class Agent {
         signal,
         body: JSON.stringify({
           model,
-          messages: [{ role: 'system', content: this.systemPrompt() }, ...this.history],
+          messages: [{ role: 'system', content: this.systemPrompt() }, ...this.history.map(({ fromUser, ...message }) => message)],
           tools: [...this.local.specs, ...this.mcp.tools],
           temperature: 0.2,
           presence_penalty: 0, // a penalty discourages repeating file names and numbers from tool output
@@ -210,6 +214,7 @@ class Agent {
       const result = isLocal ? await this.local.call(call.name, args, signal) : await this.mcp.call(call.name, args, signal);
       let text = result.text;
       if (result.detail) step.detail = result.detail;
+      for (const row of result.links || []) this.emit('links', row);
       if (result.keepWhole) {
         // A document the user asked about: the model needs all of it, and it must survive follow-up questions.
         this.maxHistoryChars = Math.max(this.maxHistoryChars, text.length + 16000);
@@ -229,7 +234,11 @@ class Agent {
   }
 
   /** Handle one user request from start to finish. */
-  async run(userText) {
+  /**
+   * @param {string} userText
+   * @param {{url:string, label:string}} [attachment]  a picture the user attached (a selected area of the screen)
+   */
+  async run(userText, attachment) {
     if (this.busy) return;
     this.busy = true;
     this.abort = new AbortController();
@@ -248,7 +257,18 @@ class Agent {
 
       if (this.ensureModel) await this.ensureModel();
 
-      this.history.push({ role: 'user', content: userText });
+      if (attachment) {
+        this.history.push({
+          role: 'user',
+          fromUser: true,
+          content: [
+            { type: 'text', text: `${userText}\n\n(Attached: a picture of ${attachment.label}.)` },
+            { type: 'image_url', image_url: { url: attachment.url } },
+          ],
+        });
+      } else {
+        this.history.push({ role: 'user', content: userText });
+      }
       this.trimHistory();
       this.lastOutput = null;
       this.pendingImages = [];

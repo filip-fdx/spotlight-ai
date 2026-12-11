@@ -78,6 +78,19 @@ body.has-shot .backdrop { opacity: 1; }
 .pill { display: flex; align-items: center; height: 62px; padding: 0 16px 0 28px; border-radius: 31px; }
 @keyframes spin { to { --a: 360deg; } }
 
+/* a selected screen area, attached to the next request */
+#attachment {
+  position: relative; flex: none; width: 42px; height: 42px; margin: 0 14px 0 -12px; padding: 0;
+  border-radius: 13px; overflow: hidden; background: rgba(255, 255, 255, 0.08);
+}
+#attachment img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#attachment::after {
+  content: '×'; position: absolute; inset: 0; display: grid; place-items: center;
+  background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 20px; opacity: 0; transition: opacity 0.12s;
+}
+#attachment:hover::after { opacity: 1; }
+.turn .shot { display: block; max-width: 100%; max-height: 130px; border-radius: 12px; margin-bottom: 9px; }
+
 #prompt {
   flex: 1; min-width: 0; height: 100%;
   background: none; border: 0; outline: 0;
@@ -190,6 +203,16 @@ button:focus-visible, #settings input:focus-visible { outline: 2px solid rgba(25
 .a p { margin: 0 0 8px; }
 .a p:last-child, .a ul:last-child, .a pre:last-child { margin-bottom: 0; }
 .a ul { margin: 0 0 8px; padding-left: 20px; }
+.links { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 12px; }
+.links-label { flex-basis: 100%; font-size: 12px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip {
+  display: inline-flex; align-items: center; height: 30px; padding: 0 13px; border-radius: 15px;
+  background: rgba(255, 255, 255, 0.11); color: var(--text); font-size: 13px; font-weight: 500; text-decoration: none;
+  transition: background 0.15s;
+}
+.chip:hover { background: rgba(255, 255, 255, 0.2); }
+.a a { color: #9cc4ff; text-decoration: none; border-bottom: 1px solid rgba(156, 196, 255, 0.35); }
+.a a:hover { border-bottom-color: #9cc4ff; }
 .a code { font: 13px var(--mono); background: rgba(255, 255, 255, 0.12); padding: 1px 6px; border-radius: 6px; }
 .a pre { margin: 0 0 8px; padding: 11px 13px; border-radius: 14px; background: rgba(0, 0, 0, 0.34); overflow-x: auto; }
 .a pre code { background: none; padding: 0; }
