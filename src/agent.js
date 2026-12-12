@@ -8,6 +8,7 @@ const { classify } = require('./safety');
 
 const MAX_TOOL_OUTPUT = 6000;
 const MAX_HISTORY_CHARS = 28000;
+const OLD_RESULT_CHARS = 400; // what is kept of a tool result from an earlier turn when the history has to shrink
 const NUDGE = 'You have not answered yet. Reply now in plain text. If I asked for information, write out the actual results from the tool output (names, sizes, values). Do not reply with just "Done".';
 const IMAGE_GONE = '[An earlier screenshot was here. It has been removed to save space; call look_at_screen again if you need to see the screen.]';
 const NO_VISION = '[A screenshot was taken, but the loaded model cannot view images. Tell the user that seeing the screen needs a vision-capable model loaded in LM Studio.]';
@@ -91,9 +92,19 @@ class Agent {
     return (data.data || []).map((m) => m.id).filter((id) => !/embed/i.test(id));
   }
 
-  /** Drop the oldest whole turns once the history gets too big for a small model. */
+  /**
+   * Make room once the history gets too big for a small model. Long tool results from earlier turns
+   * are shortened first, oldest first, so a follow-up such as "continue" still knows what was asked
+   * and what was tried; only if that is not enough are the oldest whole turns dropped.
+   */
   trimHistory() {
     const size = () => this.history.reduce((n, m) => n + (hasImage(m) ? 3000 : (m.content || '').length) + JSON.stringify(m.tool_calls || '').length, 0);
+    for (let i = 0; i < this.history.length - 1 && size() > this.maxHistoryChars; i++) {
+      const m = this.history[i];
+      if (m.role === 'tool' && typeof m.content === 'string' && m.content.length > OLD_RESULT_CHARS + 80) {
+        m.content = `${m.content.slice(0, OLD_RESULT_CHARS)}\n[The rest of this result was removed to save space. Run the tool again if it is needed.]`;
+      }
+    }
     while (size() > this.maxHistoryChars) {
       const nextUser = this.history.findIndex((m, i) => i > 0 && m.role === 'user');
       if (nextUser === -1) break;

@@ -262,4 +262,16 @@ function status() {
   return { total: entries.length, roots: rootInfo.map((r) => ({ ...r })), builtAt, building: !!building };
 }
 
-module.exports = { configure, refresh, search, searchLoose, status, fold, quickAccess };
+/** The indexed files of the given types (extensions without the dot), most recently changed first, for the text index. */
+function documents(types, limit = 30000) {
+  const out = [];
+  for (const e of entries) {
+    if (e.dir || !e.mtime) continue;
+    const dot = e.name.lastIndexOf('.');
+    if (dot > 0 && types.has(e.name.slice(dot + 1).toLowerCase())) out.push({ path: e.path, mtime: e.mtime });
+  }
+  out.sort((a, b) => b.mtime - a.mtime);
+  return out.slice(0, limit);
+}
+
+module.exports = { configure, refresh, search, searchLoose, status, fold, quickAccess, documents, alternatives };

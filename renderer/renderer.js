@@ -52,11 +52,18 @@ function scrollDown() {
 
 // ---------------------------------------------------------------- conversation
 
+// While the text index is reading documents, the empty bar says so; searches inside documents may miss files until it is done.
+let indexNote = '';
+api.on('text-index', (state) => {
+  indexNote = state && state.working && state.todo ? `  ·  reading documents ${state.done.toLocaleString()} of ${state.todo.toLocaleString()}` : '';
+  syncBar();
+});
+
 /** Keep the placeholder and the clear button in step with whether a conversation is on screen. */
 function syncBar() {
   const talking = feed.children.length > 0;
   const listening = typeof voicePlaceholder === 'function' ? voicePlaceholder() : '';
-  prompt.placeholder = listening ? listening : busy ? '' : attachment ? 'Ask about this picture, or just press Enter' : talking ? 'Ask a follow-up' : 'Ask anything';
+  prompt.placeholder = listening ? listening : busy ? '' : attachment ? 'Ask about this picture, or just press Enter' : talking ? 'Ask a follow-up' : `Ask anything${indexNote}`;
   $('clear').hidden = busy || !talking;
 }
 

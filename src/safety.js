@@ -563,6 +563,15 @@ function classify(tool, args, ctx) {
     case 'find_files':
       // A lookup in the app's own list of file names; nothing is opened or changed.
       return out('allow', 'Find files', args.query);
+    case 'search_documents':
+      // A lookup in the app's own index of document text; nothing is opened, changed or sent anywhere.
+      return out('allow', 'Search documents', args.query);
+    case 'read_document': {
+      // Reads the text of a document through the app's own reader; nothing is opened in an app, run or changed.
+      const target = String(args.path || '');
+      if (!/^[a-z]:[\\/]/i.test(target)) return out('confirm', 'Read document', target, 'Not a file on one of this PC\'s drives');
+      return out('allow', 'Read document', target);
+    }
     case 'search_links':
       // Only builds links for the user to click; nothing is sent anywhere.
       return out('allow', 'Search links', args.query);

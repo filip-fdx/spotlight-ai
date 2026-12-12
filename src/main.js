@@ -14,6 +14,8 @@ const documents = require('./document');
 const { createSnipper } = require('./snip');
 const web = require('./web');
 const instant = require('./instant');
+const { createTextSearch } = require('./textsearch');
+const { TYPES: TEXT_TYPES } = require('./doctext');
 const fileIndex = require('./fileindex');
 const recycleBin = require('./recyclebin');
 const { migrateUserData } = require('./migrate');
@@ -51,6 +53,7 @@ const DEFAULTS = {
   workFolders: [],
   excludedFolders: [],
   indexQuickAccess: true,
+  contentSearch: true, // also index the text inside documents (Word, PDF, Excel, PowerPoint, text) so they can be found by what they say
   // One-click choices under the toolbar's Rewrite button: a short label and what the model is told to do.
   rewritePresets: [
     { label: 'Fix grammar', instruction: 'Fix spelling, grammar and punctuation. Change nothing else.' },
@@ -226,6 +229,12 @@ function systemPrompt() {
         ]),
     '- You cannot see the screen unless you call look_at_screen. Whenever the user talks about what is visibly in front of them rather than a document\'s text ("here", "these settings", "where do I click next", "what does this error mean", "what is this button"), call look_at_screen first, then answer from the picture. Describe where things are in words (for example: top right, left sidebar, the third tab).',
     '- When the user names or describes a file or folder ("the Kaminski specification", "my invoices folder"), call find_files first to get its full path. Only search with a command if find_files finds nothing.',
+    ...(config.contentSearch !== false
+      ? [
+          `- When the user describes what a document says or contains rather than its name ("the contract that mentions a 30 day notice", "which offer lists the roof work"), call search_documents with a few words that would be written in the document, in the document's own language (the user's languages: ${(Array.isArray(config.voiceLanguages) ? config.voiceLanguages : []).join(', ') || 'en'}; a contract in another language will not contain the English words). It returns the files with the passage that matched. Search at most three times for one request. If no document says exactly that, tell the user so and name the closest one you found with what it says instead.`,
+          '- To read what a Word, PDF, Excel or PowerPoint file says, use read_document, never read_file. Give "find" to get only the passages around certain words, for example to check a clause or an amount.',
+        ]
+      : []),
     '- To open a file or folder for the user, use open_file with its full path. Do not use Start-Process, explorer or start for that.',
     '- To open an installed app, ALWAYS use open_app with the app name. Never say an app is not installed unless open_app said so.',
     '- To open a website, file or folder use start_process with: Start-Process "<path or URL>"',
@@ -266,6 +275,24 @@ function logLine(line) {
   } catch {
     // logging must never break a task
   }
+}
+
+// ------------------------------------------------------------------ text index
+
+const textIndexFile = () => path.join(app.getPath('userData'), 'text-index.db');
+const textSearch = createTextSearch({ dbPath: textIndexFile, log: logLine, onChange: (state) => send('text-index', state) });
+let documentSearches = 0; // within the current request, so a model that keeps rephrasing is told to stop
+let textSyncedAt = 0;
+
+/** After the file index has been rebuilt, hand its documents to the text index, which reads the new and changed ones. */
+function syncText() {
+  if (config.contentSearch === false) return;
+  fileIndex.refresh().then(() => {
+    const builtAt = fileIndex.status().builtAt;
+    if (!builtAt || builtAt === textSyncedAt) return;
+    textSyncedAt = builtAt;
+    textSearch.sync(fileIndex.documents(TEXT_TYPES));
+  });
 }
 
 function logEvent(channel, data) {
@@ -357,10 +384,12 @@ function showWindow() {
   }
   hiddenAt = 0;
   instant.warm(); // refresh the app list and file index in the background if they are stale
+  syncText();
   shownAt = Date.now();
   win.show();
   win.focus();
   send('shown', { backdrop: backdropInfo(bounds, display) });
+  if (config.contentSearch !== false) send('text-index', textSearch.status());
   refreshModels();
 }
 
@@ -533,6 +562,77 @@ async function findFilesTool(args) {
     detail: `${Math.min(hits.length, 12)} found`,
     text: `${loose ? 'No name has all of those words. Names with the most of them' : 'Matches'}, best first:\n${lines.join('\n')}${more ? '\n(more exist; add a word to narrow it down)' : ''}`,
   };
+}
+
+const DOCS_SPEC = {
+  type: 'function',
+  function: {
+    name: 'search_documents',
+    description: "Find the user's documents by the words INSIDE them: Word, PDF, Excel, PowerPoint and text files in their Desktop, Documents, Downloads, pinned and work folders. Use it when the user describes what a document says, mentions or contains. For a file's name use find_files instead. Returns full paths, each with the passage that matched.",
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Two to five distinctive words that would be written in the document, in the language of the document, not a sentence. Example: "otkazni rok 30 dana" or "warranty two years". Single words work best; use double quotes only for a phrase you know is written exactly like that.' },
+      },
+      required: ['query'],
+    },
+  },
+};
+
+async function searchDocumentsTool(args) {
+  const query = String(args.query || '').trim().slice(0, 300);
+  if (!query) return { text: 'ERROR: give a few words that are written in the document.', isError: true };
+  await fileIndex.refresh();
+  syncText();
+  documentSearches++;
+  // A model that cannot find what it wants keeps rephrasing until it runs out of steps; after a few searches it is told to answer.
+  const enough = documentSearches > 3 ? `\n\nThis was search number ${documentSearches} for this request. Do not search again. Answer now from what the searches showed: name the closest document and what it says, or say that no document says this.` : '';
+  const { hits, partial, late } = await textSearch.search(query, 9, 8000);
+  const state = textSearch.status();
+  const reading = state.working && state.todo ? ` Documents are still being read (${state.done} of ${state.todo} done), so it may turn up in a few minutes.` : '';
+  if (late) return { isError: false, detail: 'index busy', text: 'The text index is busy reading documents and did not answer in time. Try again in a moment, or look for the file by name with find_files.' };
+  if (!hits.length) {
+    const languages = (Array.isArray(config.voiceLanguages) ? config.voiceLanguages : []).join(', ');
+    return { isError: false, detail: `nothing found for "${query}"`, text: `No document in the text index (${state.readable.toLocaleString()} documents) contains "${query}".${reading} The documents may be written in another language than the request${languages ? ` (the user's languages: ${languages})` : ''}: translate your words into it and search again with two or three single words, without quotes. Scanned PDFs have no text to search. To look by file name use find_files.${enough}` };
+  }
+  const date = (ms) => (ms ? new Date(ms).toISOString().slice(0, 10) : '');
+  const lines = hits.slice(0, 8).map((hit) => `- ${hit.path}${hit.mtime ? ` (changed ${date(hit.mtime)})` : ''}\n  "${hit.snippet}"`);
+  return {
+    isError: false,
+    detail: `${Math.min(hits.length, 8)} found for "${query}"${partial ? ' (not all words)' : ''}`,
+    text: `${partial ? 'No document contains all of those words. Documents with the most of them' : 'Documents containing those words'}, best first:\n${lines.join('\n')}${hits.length > 8 ? '\n(more exist; add a word to narrow it down)' : ''}${reading}${enough || '\nTo see more of a document, call read_document with its path.'}`,
+  };
+}
+
+const READ_DOC_SPEC = {
+  type: 'function',
+  function: {
+    name: 'read_document',
+    description: 'Read the text of one Word, PDF, Excel, PowerPoint or text file. Use it instead of read_file for these files: it gives clean text, not the file\'s internal code. Without "find" it returns the beginning of the document; with "find" only the passages around those words, which is the way to check a clause, a date or an amount in a long document.',
+    parameters: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'Full path of the document, for example one from search_documents or find_files.' },
+        find: { type: 'string', description: 'Optional. A few words to look for inside the document, in its language. Example: "otkazni rok" or "ukupan iznos".' },
+      },
+      required: ['path'],
+    },
+  },
+};
+
+async function readDocumentTool(args) {
+  const target = String(args.path || '').trim();
+  const name = path.basename(target);
+  if (!TEXT_TYPES.has(path.extname(target).slice(1).toLowerCase())) return { text: `ERROR: read_document reads Word (docx), PDF, Excel (xlsx), PowerPoint (pptx) and text files. For ${name || 'other files'} use read_file.`, isError: true };
+  const find = String(args.find || '').trim().slice(0, 200);
+  const result = await textSearch.read(target, find);
+  if (result.error) return { text: `ERROR: could not read ${target}: ${result.error}. Check the path with find_files.`, isError: true };
+  if (!result.chars) return { isError: false, detail: name, text: `${name} has no text that can be read (for example a scanned PDF or a picture-only file). Open it for the user with open_file instead.` };
+  const size = `${result.chars.toLocaleString()} characters in all`;
+  if (find && result.passages.length) return { isError: false, detail: `${name}, around "${find}"`, text: `Passages of ${name} around "${find}" (${size}):\n\n${result.passages.map((p) => `"${p}"`).join('\n\n')}` };
+  if (find) return { isError: false, detail: `${name}, "${find}" not in it`, text: `"${find}" is not written in ${name} (${size}). Try other words, or the document's own language. It begins:\n\n${result.text}` };
+  const more = result.chars > result.text.length ? `\n\n(This is the beginning; the document has ${size}. To see another part, call read_document again with "find" set to words from the part you need.)` : '';
+  return { isError: false, detail: name, text: `${name}:\n\n${result.text}${more}` };
 }
 
 const OPEN_SPEC = {
@@ -982,6 +1082,7 @@ function wireIpc() {
     const image = options && options.withImage ? pendingImage : null;
     pendingImage = null;
     rememberUrls(text);
+    documentSearches = 0;
     logLine(`\n=== ${new Date().toISOString()}  [${config.model}]\nUSER: ${text.trim()}${image ? `  (with a selected screen area, ${image.width}x${image.height})` : ''}`);
     agent.run(text.trim().slice(0, 8000), image ? { url: image.url, label: 'an area of my screen that I selected' } : undefined);
   });
@@ -1007,12 +1108,16 @@ function wireIpc() {
     }
   });
   // Instant results: looked up locally as the user types, never sent to the model.
-  ipcMain.handle('instant', (_e, text) => instant.query(text));
+  ipcMain.handle('instant', (_e, text) => instant.queryWithText(text, config.contentSearch === false ? null : (query, limit) => textSearch.search(query, limit, 300)));
   ipcMain.handle('instant-run', async (_e, id) => {
     const result = await instant.run(id, { shell, clipboard });
     logLine(`[${new Date().toISOString()}] instant: ${result.text}`);
     return result;
   });
+  // A quick look at a file row: text and folder contents are read here, other files get the picture File Explorer shows.
+  ipcMain.handle('instant-preview', (_e, id) => instant.preview(id, {
+    thumbnail: async (file) => (await nativeImage.createThumbnailFromPath(file, { width: 360, height: 360 })).toDataURL(),
+  }));
   ipcMain.on('stop', () => agent.stop());
   ipcMain.on('new-chat', () => { if (!agent.busy) agent.reset(); });
   ipcMain.on('hide', hideWindow);
@@ -1123,10 +1228,11 @@ function wireIpc() {
         saveConfig();
         logLine(`[${new Date().toISOString()}] /folders: ${message}`);
         await fileIndex.refresh(true);
+        syncText();
       } else {
         await fileIndex.refresh();
       }
-      return { ...fileIndex.status(), removed: listOf('excludedFolders'), message };
+      return { ...fileIndex.status(), removed: listOf('excludedFolders'), message, text: config.contentSearch === false ? null : textSearch.status() };
     }
     if (name === 'snip') {
       if (agent.busy) return { text: 'A task is still running. Stop it first (Esc), then select an area.' };
@@ -1158,6 +1264,7 @@ app.on('will-quit', () => {
   globalShortcut.unregisterAll();
   if (toolbar) toolbar.dispose();
   if (voice) voice.stop();
+  textSearch.stop();
   mcp.close();
 });
 
@@ -1170,7 +1277,15 @@ app.whenReady().then(() => {
   // Which folders to index must be known before the first build, which instant.warm() starts.
   fileIndex.configure(() => ({ workFolders: config.workFolders, excludedFolders: config.excludedFolders, quickAccess: config.indexQuickAccess !== false }));
   instant.warm();
+  if (config.contentSearch === false) {
+    // Turned off: the copy of the documents' text is not kept either.
+    for (const suffix of ['', '-wal', '-shm']) { try { fs.unlinkSync(textIndexFile() + suffix); } catch { /* was not there */ } }
+  } else {
+    syncText();
+  }
   localTools.register(FIND_SPEC, findFilesTool);
+  localTools.register(DOCS_SPEC, searchDocumentsTool, () => config.contentSearch !== false);
+  localTools.register(READ_DOC_SPEC, readDocumentTool, () => config.contentSearch !== false);
   localTools.register(OPEN_SPEC, openFileTool);
   localTools.register(TO_BIN_SPEC, moveToBinTool);
   localTools.register(BIN_SPEC, recycleBinTool);

@@ -1,7 +1,7 @@
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
 
-const EVENTS = ['shown', 'clear', 'attach', 'links', 'hiding', 'hidden', 'open-settings', 'state', 'busy', 'status', 'step', 'answer', 'error', 'confirm', 'confirm-closed', 'voice-start', 'voice-progress'];
+const EVENTS = ['shown', 'clear', 'attach', 'links', 'hiding', 'hidden', 'open-settings', 'state', 'busy', 'status', 'step', 'answer', 'error', 'confirm', 'confirm-closed', 'voice-start', 'voice-progress', 'text-index'];
 
 contextBridge.exposeInMainWorld('api', {
   getState: () => ipcRenderer.invoke('get-state'),
@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('api', {
   command: (name, arg) => ipcRenderer.invoke('command', name, arg),
   instant: (text) => ipcRenderer.invoke('instant', text),
   instantRun: (id) => ipcRenderer.invoke('instant-run', id),
+  instantPreview: (id) => ipcRenderer.invoke('instant-preview', id),
   ask: (text, options) => ipcRenderer.send('ask', text, options),
   voiceStart: () => ipcRenderer.send('voice-start'),
   voiceTranscribe: (samples) => ipcRenderer.invoke('voice-transcribe', samples),

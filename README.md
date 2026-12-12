@@ -31,7 +31,7 @@ search service and the app loads the pages it reads.
 
 ### Instant results
 
-Apps, files, folders, sums and web addresses are matched as you type, without waiting for the
+Apps, files, folders, sums, unit conversions, dates and web addresses are matched as you type, without waiting for the
 model. Press Enter to open the highlighted result.
 
 <p align="center"><img src="docs/images/instant-app.png" width="520" alt="Typing calc finds the Calculator app instantly"></p>
@@ -41,13 +41,29 @@ Type a sum and Enter copies the result. It understands `+ - * / ^`, brackets and
 
 <p align="center"><img src="docs/images/instant-sum.png" width="520" alt="A sum answered as you type"></p>
 
+Three more kinds are answered the same way, in English or Croatian:
+
+- **Units:** `5 km to miles`, `100 f in c`, `2,5 kg u lb`, `90 min to h`, `150 ks to kw`. Covers
+  length, weight, volume (US cups and gallons), area, speed, time, temperature, file sizes, power
+  and energy. Enter copies the number.
+- **Dates:** `days until 24.12.`, `until christmas`, `today + 30 days`, `in 2 weeks`,
+  `10 days ago`, `week`, or a date on its own to see its weekday and week number.
+- **Windows Settings pages:** `bluetooth`, `sound settings`, `wifi`, `display`, `windows update`.
+  Enter opens that page.
+
+To check a file before opening it, highlight it and press the **Right arrow**. A preview appears
+under the results: the first lines of a text file, the contents of a folder, or the picture File
+Explorer shows for it (a photo, the first page of a PDF), with its size, date and place. The arrow
+keys move to other results and the preview follows; **Left arrow** or Esc closes it. Nothing is
+opened or run by previewing.
+
 Anything that reads like a question or an instruction skips this and goes to the model as usual.
 When a result is offered but you wanted the model, press **Ctrl+Enter**, or arrow down to
 **Ask the model**.
 
 ### It knows where your files are
 
-The app keeps a list of your files and folders (names, places and dates, never contents), so
+The app keeps a list of your files and folders (names, places and dates), so
 "open the Kaminski specification" finds the file without searching the disk. Instant results use
 the list as you type, and the model looks things up in it before it tries anything slower.
 
@@ -65,6 +81,30 @@ with macros) still asks first.
 
 System folders, hidden folders and bulky ones such as `node_modules` are skipped, and the list
 is refreshed in the background every ten minutes.
+
+### It can search inside your documents
+
+When you remember what a document says but not what it is called, describe it: "which contract
+mentions a 30 day notice", "the offer that lists the roof work". The model looks the words up in a
+text index of your documents and answers with the file and the passage. It can then read the
+document itself, or only the parts around certain words, to check a clause or an amount. Typing a few words from
+a document into the bar also works: files that contain them appear under the name matches, marked
+**In text**, with the passage beside them.
+
+- **What is read:** Word, PDF, Excel, PowerPoint and OpenDocument text files, and plain text
+  (txt, md, csv), in the same folders as the file list. Scanned PDFs have no text to read.
+- **How it matches:** accents and upper or lower case do not matter (`racun` finds `Račun`),
+  other forms of a word are found too (`otkaznog roka` finds `otkazni rok`), and a phrase in
+  double quotes is matched exactly (if it is written nowhere, its words are looked for instead).
+  Everyday contract and business words are known in English and Croatian, so `90 day notice`
+  finds a contract that says `otkazni rok od 90 dana`. Word, PDF, Excel and PowerPoint files rank
+  above plain text files.
+- **Where it is kept:** in `text-index.db` next to the settings file, on this PC only. Documents
+  are read in a background process the first time and again when they change; a large collection
+  takes a few minutes at first. While that runs, the empty bar shows
+  "reading documents 120 of 1,500", and `/folders` shows how many documents can be searched.
+  Set `contentSearch` to `false` to turn it off, which also
+  deletes the index.
 
 ### Say it instead of typing
 
@@ -328,6 +368,7 @@ By default the app starts with Windows (hidden, in the tray). Turn that off in t
 | Alt+` | Open or close the bar |
 | Enter | Open the highlighted instant result, or send to the model |
 | Ctrl+Enter | Always send to the model |
+| → / ← | Show or close a preview of the highlighted file or folder |
 | Esc | Stop a running task, or close the bar |
 | Ctrl+N | New conversation |
 | Up / Down | Recall earlier requests |
@@ -355,6 +396,7 @@ Tray icon → **Open settings and log folder** → `config.json`. Restart the ap
 | `workFolders` | `[]` | Extra folders for the file list, normally set with `/folders` |
 | `excludedFolders` | `[]` | Folders left out of the file list, normally set with `/folders` |
 | `indexQuickAccess` | `true` | Include the folders from File Explorer's Quick Access |
+| `contentSearch` | `true` | Index the text inside documents so they can be found by what they say; `false` deletes the index |
 | `voiceModel` | `onnx-community/whisper-large-v3-turbo` | Speech model, downloaded from Hugging Face on first use |
 | `voiceDevice` | `auto` | Where the speech model runs: `auto` (graphics card, else processor), `gpu` or `cpu` |
 | `toolbarTrigger` | `hotkey` | `hotkey`, `copy` (whenever you copy text) or `off` |

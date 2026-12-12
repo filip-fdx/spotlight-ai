@@ -85,6 +85,11 @@ for (const [level, list] of Object.entries(cases)) {
 test('file tools', () => {
   const lvl = (tool, args) => classify(tool, args, ctx).level;
   assert.strictEqual(lvl('read_file', { path: W + '\\win.ini' }), 'allow');
+  assert.strictEqual(lvl('search_documents', { query: 'otkazni rok 30 dana' }), 'allow');
+  assert.strictEqual(lvl('read_document', { path: path.join(home, 'Documents', 'ugovor.docx'), find: 'otkazni rok' }), 'allow');
+  assert.strictEqual(lvl('read_document', { path: '\\\\server\\share\\ugovor.docx' }), 'confirm');
+  assert.strictEqual(lvl('read_document', { path: 'ugovor.docx' }), 'confirm');
+  assert.strictEqual(classify('search_documents', { query: 'x' }, { ...ctx, elevated: true }).level, 'allow'); // read-only, also as administrator
   assert.strictEqual(lvl('list_directory', { path: W }), 'allow');
   assert.strictEqual(lvl('write_file', { path: W + '\\x.txt', content: 'x' }), 'block');
   assert.strictEqual(lvl('write_file', { path: 'C:/Program Files/x.txt', content: 'x' }), 'block');

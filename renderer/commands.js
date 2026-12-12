@@ -110,6 +110,11 @@ function update() {
     } else {
       rows = [
         { label: `${folderInfo.total.toLocaleString()} files and folders are indexed`, hint: folderInfo.message || 'Enter on a folder removes it', disabled: true },
+        ...(folderInfo.text ? [{
+          label: `The text of ${folderInfo.text.readable.toLocaleString()} documents can be searched`,
+          hint: folderInfo.text.working && folderInfo.text.todo ? `reading ${folderInfo.text.done.toLocaleString()} of ${folderInfo.text.todo.toLocaleString()} now` : `${folderInfo.text.files.toLocaleString()} documents found`,
+          disabled: true,
+        }] : []),
         { label: 'Add a folder…', hint: 'Opens a folder window', run: change({ add: true }) },
         ...folderInfo.roots.map((root) => ({
           label: root.path,
