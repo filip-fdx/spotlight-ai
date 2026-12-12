@@ -6,6 +6,7 @@ const EVENTS = ['tb-show', 'tb-hide', 'tb-start', 'tb-text', 'tb-error', 'tb-not
 contextBridge.exposeInMainWorld('tb', {
   act: (kind) => ipcRenderer.send('tb-act', kind),
   close: () => ipcRenderer.send('tb-close'),
+  backdropFrozen: () => ipcRenderer.send('backdrop-frozen'),
   copy: () => ipcRenderer.send('tb-copy'),
   replace: () => ipcRenderer.send('tb-replace'),
   rewrite: (instruction, label) => ipcRenderer.send('tb-rewrite', instruction, label),

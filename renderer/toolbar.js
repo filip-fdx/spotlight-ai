@@ -86,7 +86,7 @@ tb.on('tb-show', (d) => {
     button.addEventListener('click', () => tb.rewrite(preset.instruction, preset.label));
     return button;
   }));
-  startBackdrop(d && d.backdrop);
+  startBackdrop(d && d.backdrop, () => tb.backdropFrozen());
   document.body.classList.remove('closed', 'closing');
   document.body.classList.add('open');
 });

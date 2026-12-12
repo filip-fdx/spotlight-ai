@@ -1,5 +1,7 @@
 'use strict';
 /* exported startBackdrop, stopBackdrop */
+// In screenshot mode (info.freeze) the video stops after its first clean pictures and the last one is kept as a
+// still. The window can then be let into screen captures without the backdrop photographing the window itself.
 // ---------------------------------------------------------------- blurred backdrop
 //
 // A live, low-resolution video of the screen runs while the bar (or the selection toolbar) is open. Each glass surface
@@ -7,13 +9,16 @@
 // The capture runs outside the app's main thread, so it never delays typing.
 
 const BLEED = 40; // px the canvas extends past its surface, so the blur has no faded edge
-const backdrop = { info: null, stream: null, video: null, token: 0 };
+const FREEZE_AFTER = 4; // frames
+const backdrop = { info: null, stream: null, video: null, still: null, stillTimer: null, token: 0 };
 
 function drawBackdrops() {
-  const { video, info } = backdrop;
-  if (!video || !info || !video.videoWidth) return;
-  const kx = video.videoWidth / info.display.width;
-  const ky = video.videoHeight / info.display.height;
+  const { info } = backdrop;
+  const video = backdrop.still || backdrop.video; // the kept still, or the live picture
+  const videoWidth = video && (video.videoWidth || video.width);
+  if (!video || !info || !videoWidth) return;
+  const kx = videoWidth / info.display.width;
+  const ky = (video.videoHeight || video.height) / info.display.height;
   const at = info.win || { x: window.screenX, y: window.screenY }; // no fixed position given: the window may move, so ask where it is now
   for (const canvas of document.querySelectorAll('.backdrop canvas')) {
     const surface = canvas.parentElement.parentElement;
@@ -44,14 +49,17 @@ function drawBackdrops() {
 function stopBackdrop() {
   backdrop.token++;
   if (backdrop.stream) backdrop.stream.getTracks().forEach((t) => t.stop());
+  clearInterval(backdrop.stillTimer);
   backdrop.stream = null;
   backdrop.video = null;
+  backdrop.still = null;
   document.body.classList.remove('has-shot');
 }
 
-async function startBackdrop(info) {
+async function startBackdrop(info, onFrozen) {
   stopBackdrop();
-  if (!info || !info.sourceId) return;
+  const frozen = () => { if (info && info.freeze && onFrozen) onFrozen(); };
+  if (!info || !info.sourceId) return frozen();
   const token = backdrop.token;
   backdrop.info = info;
   const width = Math.round(info.display.width / 4);
@@ -67,9 +75,23 @@ async function startBackdrop(info) {
     video.srcObject = stream;
     backdrop.stream = stream;
     backdrop.video = video;
+    let frames = 0;
     const onFrame = () => {
       if (token !== backdrop.token) return;
       drawBackdrops();
+      if (info.freeze && ++frames >= FREEZE_AFTER) {
+        // keep this picture, stop watching the screen, and keep painting from the still as the window grows
+        const still = document.createElement('canvas');
+        still.width = video.videoWidth;
+        still.height = video.videoHeight;
+        still.getContext('2d').drawImage(video, 0, 0);
+        stream.getTracks().forEach((t) => t.stop());
+        backdrop.stream = null;
+        backdrop.video = null;
+        backdrop.still = still;
+        backdrop.stillTimer = setInterval(drawBackdrops, 120);
+        return frozen();
+      }
       video.requestVideoFrameCallback(onFrame);
     };
     // Ask for frames before playing: a video nobody is watching yet hands over its first picture
@@ -79,5 +101,6 @@ async function startBackdrop(info) {
   } catch (err) {
     // No screen stream: the bar keeps its solid dark glass.
     console.warn('backdrop unavailable:', err && err.name, err && err.message);
+    frozen();
   }
 }

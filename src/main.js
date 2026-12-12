@@ -89,6 +89,9 @@ let hotkeyRetry = null;
 let toolbarHotkeyRetry = null;
 let toolbarHotkeyOk = null;
 let pickingFolder = false;
+// Screenshot mode (tray menu, not kept across restarts): the bar and the toolbar stay open when another program
+// takes the keyboard and are let into screen captures, so the Windows clipping tool can photograph them.
+let screenshotMode = !!process.env.SPOTLIGHT_AI_SCREENSHOT_MODE; // the variable is a developer aid for test copies
 let voice = null;
 let voiceHotkeyRetry = null;
 let voiceHotkeyOk = null;
@@ -391,6 +394,7 @@ function createWindow() {
     if (Date.now() - shownAt < 250) return;
     if (pickingFolder) return; // the folder window of /folders is open
     if (process.env.SPOTLIGHT_AI_KEEP_OPEN) return; // developer aid: keep the bar up while staging screenshots
+    if (screenshotMode) return; // the clipping tool takes the keyboard; Esc or the shortcut closes the bar
     if (agent && (agent.busy || pendingConfirms.size)) return;
     hideWindow();
   });
@@ -912,9 +916,9 @@ function modelIsLocal() {
 
 function backdropInfo(bounds, display) {
   const sourceId = screenSources.get(String(display.id)) || screenSources.get('only');
-  if (!sourceId) return null;
+  if (!sourceId) return screenshotMode ? { freeze: true } : null; // no blur to wait for: the page says so at once
   // Without bounds the page works out where its window is itself (the toolbar moves when it grows).
-  return { sourceId, display: display.bounds, win: bounds ? { x: bounds.x, y: bounds.y } : null };
+  return { sourceId, display: display.bounds, win: bounds ? { x: bounds.x, y: bounds.y } : null, freeze: screenshotMode };
 }
 
 function toggleWindow() {
@@ -970,6 +974,17 @@ function refreshTrayMenu() {
     Menu.buildFromTemplate([
       { label: `Open    ${config.hotkey}`, click: showWindow },
       { label: 'Settings…', click: () => { showWindow(); send('open-settings', {}); } },
+      {
+        label: 'Screenshot mode',
+        type: 'checkbox',
+        checked: screenshotMode,
+        click: (item) => {
+          screenshotMode = item.checked;
+          logLine(`[${new Date().toISOString()}] screenshot mode: ${screenshotMode ? 'on' : 'off'}`);
+          // Off: back out of screen captures at once. On: each window is let in after its backdrop has frozen.
+          if (!screenshotMode) for (const w of BrowserWindow.getAllWindows()) w.setContentProtection(true);
+        },
+      },
       { type: 'separator' },
       {
         label: 'Start with Windows',
@@ -1310,6 +1325,15 @@ function wireIpc() {
     }
     return { text: `Unknown command: ${name}` };
   });
+  // Screenshot mode: the page has stopped watching the screen, so its window can now be photographed.
+  // It goes back out of captures when it hides, before the next live backdrop starts.
+  ipcMain.on('backdrop-frozen', (e) => {
+    const w = BrowserWindow.fromWebContents(e.sender);
+    if (!screenshotMode || !w || w.isDestroyed()) return;
+    w.setContentProtection(false);
+    w.once('hide', () => w.setContentProtection(true));
+    logLine(`[${new Date().toISOString()}] screenshot mode: ${w === win ? 'the bar' : 'the toolbar'} can be photographed until it closes`);
+  });
   ipcMain.handle('save-settings', async (_e, s) => {
     if (typeof s.baseUrl === 'string' && /^https?:\/\/[^\s]+$/.test(s.baseUrl.trim())) config.baseUrl = s.baseUrl.trim().replace(/\/+$/, '');
     if (typeof s.apiKey === 'string' && s.apiKey !== '') setApiKey(s.apiKey.trim());
@@ -1383,6 +1407,7 @@ app.whenReady().then(() => {
   wireIpc();
   createWindow();
   toolbar = createToolbar({
+    keepOpen: () => screenshotMode,
     settings: () => ({ baseUrl: config.baseUrl, model: config.model, idleSeconds: Number(config.modelIdleSeconds) || 0 }),
     ensureModel: () => ensureModelForRequest(),
     headers: () => agent.headers(),

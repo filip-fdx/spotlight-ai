@@ -91,7 +91,7 @@ function cleanPresets(list) {
     .map((x) => ({ label: x.label.trim().slice(0, 30), instruction: x.instruction.trim().slice(0, 2000) }));
 }
 
-function createToolbar({ settings, headers, mode, log, ensureModel, hotkey, backdrop, presets }) {
+function createToolbar({ settings, headers, mode, log, ensureModel, hotkey, backdrop, presets, keepOpen }) {
   const isEnabled = () => mode() !== 'off';
   let win = null;
   let text = '';
@@ -138,6 +138,7 @@ function createToolbar({ settings, headers, mode, log, ensureModel, hotkey, back
     // (except while an answer is still being written).
     win.on('blur', () => {
       if (replacing || Date.now() < ignoreBlurUntil) return; // making way for a paste, not being dismissed
+      if (keepOpen && keepOpen()) return; // screenshot mode: the clipping tool taking the keyboard is not a dismissal
       if (stage === 'pill' || stage === 'result') hide('clicked away');
     });
     return win;

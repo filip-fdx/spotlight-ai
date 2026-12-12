@@ -492,8 +492,12 @@ the words in it (lower case, accents left out), and add the file to the list at 
 - **Antivirus:** the app uses small PowerShell helpers (to copy your selection, watch the clipboard
   counter and find the document in front) and contains a list of dangerous commands to block. Some
   antivirus products dislike one or the other.
-- **Hidden from screenshots:** the bar is left out of screen captures, so its blurred background
-  never photographs itself. It will not appear in your own screenshots or screen shares.
+- **Hidden from screenshots:** the bar and the selection toolbar are left out of screen captures,
+  so their blurred background never photographs itself. They will not appear in your own
+  screenshots or screen shares, and they close when another program takes the keyboard. To take a
+  picture of them, turn on **Screenshot mode** in the tray menu: they then stay open (Esc closes
+  them), show up in captures, and their blurred background stops moving. It turns itself off when
+  the app restarts.
 - **Another keyboard layout:** ``Alt+` `` is the key left of 1 on most layouts. If it is awkward on
   yours, change `hotkey`.
 

@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('api', {
   stop: () => ipcRenderer.send('stop'),
   newChat: () => ipcRenderer.send('new-chat'),
   hide: () => ipcRenderer.send('hide'),
+  backdropFrozen: () => ipcRenderer.send('backdrop-frozen'),
   resize: (height) => ipcRenderer.send('resize', height),
   setModel: (model) => ipcRenderer.send('set-model', model),
   confirmReply: (id, ok) => ipcRenderer.send('confirm-reply', { id, ok }),

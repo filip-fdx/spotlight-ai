@@ -300,7 +300,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 api.on('shown', (d) => {
-  startBackdrop(d && d.backdrop);
+  startBackdrop(d && d.backdrop, () => api.backdropFrozen());
   document.body.classList.remove('closed', 'closing');
   document.body.classList.add('open');
   if (confirmReq) $('allow').focus();
