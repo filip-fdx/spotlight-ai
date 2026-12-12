@@ -41,9 +41,9 @@ Type a sum and Enter copies the result. It understands `+ - * / ^`, brackets and
 
 <p align="center"><img src="docs/images/instant-sum.png" width="520" alt="A sum answered as you type"></p>
 
-Three more kinds are answered the same way, in English or Croatian:
+Three more kinds are answered the same way:
 
-- **Units:** `5 km to miles`, `100 f in c`, `2,5 kg u lb`, `90 min to h`, `150 ks to kw`. Covers
+- **Units:** `5 km to miles`, `100 f in c`, `2.5 kg to lb`, `90 min to h`, `150 hp to kw`. Covers
   length, weight, volume (US cups and gallons), area, speed, time, temperature, file sizes, power
   and energy. Enter copies the number.
 - **Dates:** `days until 24.12.`, `until christmas`, `today + 30 days`, `in 2 weeks`,
@@ -85,7 +85,7 @@ is refreshed in the background every ten minutes.
 ### It can search inside your documents
 
 When you remember what a document says but not what it is called, describe it: "which contract
-mentions a 30 day notice", "the offer that lists the roof work". The model looks the words up in a
+mentions a penalty for late delivery", "the report about the warehouse move". The model looks the words up in a
 text index of your documents and answers with the file and the passage. It can then read the
 document itself, or only the parts around certain words, to check a clause or an amount. Typing a few words from
 a document into the bar also works: files that contain them appear under the name matches, marked
@@ -93,12 +93,9 @@ a document into the bar also works: files that contain them appear under the nam
 
 - **What is read:** Word, PDF, Excel, PowerPoint and OpenDocument text files, and plain text
   (txt, md, csv), in the same folders as the file list. Scanned PDFs have no text to read.
-- **How it matches:** accents and upper or lower case do not matter (`racun` finds `Račun`),
-  other forms of a word are found too (`otkaznog roka` finds `otkazni rok`), and a phrase in
-  double quotes is matched exactly (if it is written nowhere, its words are looked for instead).
-  Everyday contract and business words are known in English and Croatian, so `90 day notice`
-  finds a contract that says `otkazni rok od 90 dana`. Word, PDF, Excel and PowerPoint files rank
-  above plain text files.
+- **How it matches:** accents and upper or lower case do not matter (`resume` finds `Résumé`),
+  and a phrase in double quotes is matched exactly (if it is written nowhere, its words are
+  looked for instead). Word, PDF, Excel and PowerPoint files rank above plain text files.
 - **Where it is kept:** in `text-index.db` next to the settings file, on this PC only. Documents
   are read in a background process the first time and again when they change; a large collection
   takes a few minutes at first. While that runs, the empty bar shows
