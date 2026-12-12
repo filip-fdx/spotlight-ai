@@ -339,14 +339,20 @@ read-only if you do), and read what you approve.
 - Windows 10 (version 2004 or later) or Windows 11
 - [LM Studio](https://lmstudio.ai) 0.4 or later with at least one model downloaded. Pick one that
   LM Studio marks as trained for tool use; a vision model is needed for the screen feature
-- [Node.js](https://nodejs.org) (LTS), only for the one-time setup
 
 **Steps**
 
 1. In LM Studio, open the **Developer** tab and start the server. To have it run in the background
    from login, turn on the local service in LM Studio's app settings.
-2. Run `Setup.cmd` in this folder once. It downloads the app's components (about 1.1 GB).
-3. Run `Start Spotlight.cmd`. The bar opens and a tray icon appears.
+2. Install Spotlight AI, one of two ways:
+   - **Installer:** download `Spotlight-AI-Setup-x.y.z.exe` from the
+     [Releases](https://github.com/filip-fdx/spotlight-ai/releases) page and run it. It installs for
+     your user only, asks for no administrator rights and needs nothing else. The installer is not
+     signed, so Windows shows "Windows protected your PC" the first time: choose **More info**,
+     then **Run anyway**.
+   - **From the source folder:** install [Node.js](https://nodejs.org) (LTS), run `Setup.cmd` once
+     (it downloads the app's components, about 1.1 GB), then start it with `Start Spotlight.cmd`.
+3. The bar opens and a tray icon appears. Alt+` opens it from then on.
 4. If LM Studio requires an API token, the bar says so: click **Add token** and paste one
    (LM Studio: Developer → Server Settings → Manage Tokens). It is stored encrypted on this PC.
 
@@ -360,6 +366,10 @@ The app picks a model by itself the first time: the one already in memory, other
 trained for tool use. Change it with `/models`.
 
 By default the app starts with Windows (hidden, in the tray). Turn that off in the tray menu.
+
+**Building the installer yourself:** `npm run dist` in the source folder writes
+`release/Spotlight-AI-Setup-x.y.z.exe` (about 170 MB). To remove an installed copy, use
+**Installed apps** in Windows Settings; your settings in `%APPDATA%\Spotlight AI` are kept.
 
 ## Shortcuts
 
@@ -415,6 +425,7 @@ stays on your PC.
 
 - **Your data stays out of this folder.** Settings, token and log live in `%APPDATA%\Spotlight AI`.
   When sharing the folder, leave out `node_modules` and `models`; `Setup.cmd` recreates the first and the speech model is downloaded again on first use.
+  An installed copy keeps the speech model in `%APPDATA%\Spotlight AI\models`; run from the source folder it is in `models` there.
 - **The model matters.** A model without tool-use training will struggle to run commands, and small
   models make more mistakes on multi-step tasks.
 - **Web pages** are fetched without your browser's login, so pages behind a sign-in cannot be read.

@@ -1,7 +1,8 @@
 'use strict';
-const { app, BrowserWindow, clipboard, desktopCapturer, Tray, Menu, globalShortcut, ipcMain, screen, nativeImage, safeStorage, shell, dialog } = require('electron');
+const { app, BrowserWindow, clipboard, desktopCapturer, Tray, Menu, globalShortcut, ipcMain, screen, nativeImage, nativeTheme, safeStorage, shell, dialog } = require('electron');
 const path = require('path');
 const { execFile } = require('child_process');
+const sparkle = require('./sparkle');
 const fs = require('fs');
 const os = require('os');
 const { DesktopCommander } = require('./mcp');
@@ -865,32 +866,37 @@ function toggleWindow() {
 
 // ------------------------------------------------------------------ tray
 
-/** Draw the tray icon in code (a small gradient ring) so the app ships no image files. */
-function trayIcon() {
-  const size = 32;
-  const buf = Buffer.alloc(size * size * 4);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const d = Math.hypot(x - 15.5, y - 15.5);
-      const ring = Math.max(0, 1 - Math.abs(d - 10.5) / 3.2);
-      const core = Math.max(0, 1 - d / 5);
-      const a = Math.min(1, ring * 1.6 + core * 1.4);
-      const t = (x + y) / (2 * size);
-      const r = Math.round(70 + 150 * t);
-      const g = Math.round(210 - 110 * t);
-      const b = 255;
-      const i = (y * size + x) * 4;
-      buf[i] = b * a; // BGRA, premultiplied
-      buf[i + 1] = g * a;
-      buf[i + 2] = r * a;
-      buf[i + 3] = 255 * a;
-    }
+/**
+ * The tray icon: the app's sparkle in one colour, drawn in code so the app ships no image files.
+ * White for a dark taskbar, dark for a light one.
+ */
+function trayIcon(light) {
+  const colour = light ? [28, 28, 30] : [255, 255, 255];
+  const image = nativeImage.createFromBitmap(sparkle.bitmap(16, colour), { width: 16, height: 16, scaleFactor: 1 });
+  for (const scale of [1.25, 1.5, 2]) {
+    const size = Math.round(16 * scale);
+    image.addRepresentation({ scaleFactor: scale, width: size, height: size, buffer: sparkle.bitmap(size, colour) });
   }
-  return nativeImage.createFromBitmap(buf, { width: size, height: size });
+  return image;
+}
+
+/** The taskbar follows the Windows mode, which can differ from the app mode Electron reports, so it is read directly. */
+let trayIsLight = false;
+function matchTrayToTaskbar() {
+  if (process.platform !== 'win32') return;
+  execFile('reg.exe', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize', '/v', 'SystemUsesLightTheme'], { timeout: 5000, windowsHide: true }, (err, stdout) => {
+    const light = !err && /0x1\b/.test(String(stdout));
+    if (light === trayIsLight || !tray || tray.isDestroyed()) return;
+    trayIsLight = light;
+    tray.setImage(trayIcon(light));
+  });
 }
 
 function buildTray() {
-  tray = new Tray(trayIcon());
+  tray = new Tray(trayIcon(trayIsLight));
+  matchTrayToTaskbar();
+  nativeTheme.on('updated', matchTrayToTaskbar);
+  tray.on('right-click', matchTrayToTaskbar);
   tray.setToolTip(`Spotlight AI (${config.hotkey})`);
   tray.on('click', showWindow);
   refreshTrayMenu();
@@ -1299,7 +1305,7 @@ app.whenReady().then(() => {
     ensureModel: () => ensureModelForRequest((text) => send('status', { text })),
     mcp,
     local: localTools,
-    safetyCtx: { ...safety.buildContext({ elevated, extraProtected: [app.getAppPath(), app.getPath('userData')] }), modelIsLocal, isKnownUrl: (url) => knownUrls.has(url) },
+    safetyCtx: { ...safety.buildContext({ elevated, extraProtected: [app.getAppPath(), ...(app.isPackaged ? [path.dirname(process.execPath)] : []), app.getPath('userData')] }), modelIsLocal, isKnownUrl: (url) => knownUrls.has(url) },
     confirm: askUser,
     emit: (channel, data) => {
       logEvent(channel, data);
@@ -1345,7 +1351,9 @@ app.whenReady().then(() => {
     model: () => config.voiceModel || DEFAULTS.voiceModel,
     languages: () => (Array.isArray(config.voiceLanguages) ? config.voiceLanguages : DEFAULTS.voiceLanguages),
     device: () => (['auto', 'gpu', 'cpu'].includes(config.voiceDevice) ? config.voiceDevice : 'auto'),
-    cacheDir: path.join(__dirname, '..', 'models'), // next to the app, so it is downloaded once and survives updates
+    // Downloaded once. Run from the source folder it sits next to the app; an installed copy cannot write into its own
+    // folder (and an update replaces it), so there it goes next to the settings.
+    cacheDir: app.isPackaged ? path.join(app.getPath('userData'), 'models') : path.join(__dirname, '..', 'models'),
     log: logLine,
     onProgress: (percent) => send('voice-progress', percent),
   });
