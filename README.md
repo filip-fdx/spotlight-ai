@@ -9,12 +9,14 @@
   <img src="docs/images/bar.png" width="520" alt="The Spotlight AI bar">
 </p>
 
-Press a shortcut and type, or press another and just say it. Apps, files and sums appear instantly; for anything else the model does it: runs commands, finds and reads files,
-opens apps, reads the document you have open, or looks at your screen. Select text anywhere and a
-small toolbar summarizes or translates it.
+Press a shortcut and type, or press another and say it. Apps, files and sums show up instantly.
+For everything else the model takes over: it runs commands, finds and reads files, opens apps,
+reads the document you have open and looks at your screen. Select text anywhere and a small
+toolbar summarizes, translates or rewrites it.
 
-Everything runs locally, speech recognition included. Nothing leaves your machine except requests to your own LM Studio server,
-unless you turn on web search, which sends search words to a search service and loads the pages it reads.
+Everything runs locally, speech recognition included. The only requests that leave the app go to
+your own LM Studio server. Web search is off by default; if you turn it on, search words go to a
+search service and the app loads the pages it reads.
 
 - [What it can do](#what-it-can-do)
 - [The selection toolbar](#the-selection-toolbar)
@@ -72,7 +74,7 @@ typed request.
 
 <p align="center"><img src="docs/images/voice.png" width="520" alt="The bar listening, with a microphone that glows as you speak"></p>
 
-What you said appears as your request, the answer follows, and the bar listens again for the next one:
+Your words show up as the request and the answer appears below. The bar then listens again:
 
 <p align="center"><img src="docs/images/voice-result.png" width="520" alt="A spoken question shown as text with its answer, and the bar listening again"></p>
 
@@ -80,7 +82,7 @@ What you said appears as your request, the answer follows, and the bar listens a
   stops when nothing is said for seven seconds, on Esc, or when the bar closes
   (`voiceKeepListening`).
 - Enter or a click on the microphone sends what you have said so far; Esc cancels.
-- Speech is recognised on your PC by a Whisper model. The recording is never stored and never
+- Speech is recognized on your PC by a Whisper model. The recording is never stored and never
   leaves the machine.
 - The first use downloads the speech model from Hugging Face (Whisper large-v3-turbo, about 3.1 GB,
   once). After that it loads in a few seconds and is unloaded again after ten minutes without use.
@@ -226,10 +228,10 @@ means.
 
 <p align="center"><img src="docs/images/toolbar-followup.png" width="480" alt="A follow-up question answered under the summary"></p>
 
-The **Replace** button next to an answer pastes that answer over the text you selected, in the
-app you selected it in, which turns a translation into an edit. Replacing only ever pastes into that same window; if it
-cannot get back to it, nothing is pasted and the text is left on your clipboard. **Copy** copies
-the latest answer. Esc, the ×, or a click anywhere else closes the toolbar.
+The **Replace** button next to an answer pastes it over the text you selected, in the app where
+you selected it. That turns a translation into an edit. It only ever pastes into that same window:
+if it cannot get back there, nothing is pasted and the text stays on your clipboard. **Copy**
+copies the latest answer. Esc, the ×, or a click anywhere else closes the toolbar.
 
 ## Commands
 
