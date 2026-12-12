@@ -10,7 +10,7 @@ const { fork } = require('child_process');
  * @param {{dbPath: () => string, log: (line: string) => void, onChange?: (status: object) => void}} options
  *   `onChange` is told whenever the index starts, continues or finishes reading documents.
  */
-function createTextSearch({ dbPath, log, onChange }) {
+function createTextSearch({ dbPath, log, onChange, languages }) {
   let child = null;
   let ready = null;
   let nextId = 1;
@@ -79,7 +79,7 @@ function createTextSearch({ dbPath, log, onChange }) {
       mine.on('exit', () => { reject(new Error('The text index stopped.')); if (mine === child) stop(); });
     });
     ready.catch(() => {}); // callers handle the failure; this only avoids an unhandled-rejection warning
-    mine.send({ type: 'open', db: dbPath() });
+    mine.send({ type: 'open', db: dbPath(), languages: languages ? languages() : undefined });
     return ready;
   }
 
@@ -102,7 +102,7 @@ function createTextSearch({ dbPath, log, onChange }) {
       const id = nextId++;
       const timer = setTimeout(() => { waiting.delete(id); resolve({ hits: [], partial: false, late: true }); }, waitMs);
       waiting.set(id, { resolve, timer });
-      child.send({ type: 'search', id, query, limit });
+      child.send({ type: 'search', id, query, limit, languages: languages ? languages() : undefined });
     });
   }
 

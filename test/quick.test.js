@@ -3,6 +3,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { convert, dateAnswer, settingsPages, isoWeek } = require('../src/quick');
 
+require('../src/lang').use(['en', 'hr']); // the tests below ask in English and Croatian
+
 const NOW = new Date(2026, 11, 12, 15, 30); // Saturday 12 December 2026
 
 test('unit conversions', () => {

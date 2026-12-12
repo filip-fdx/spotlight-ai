@@ -41,7 +41,8 @@ Type a sum and Enter copies the result. It understands `+ - * / ^`, brackets and
 
 <p align="center"><img src="docs/images/instant-sum.png" width="520" alt="A sum answered as you type"></p>
 
-Three more kinds are answered the same way:
+Three more kinds are answered the same way, in English and in your other languages (see
+[Languages](#languages)):
 
 - **Units:** `5 km to miles`, `100 f in c`, `2.5 kg to lb`, `90 min to h`, `150 hp to kw`. Covers
   length, weight, volume (US cups and gallons), area, speed, time, temperature, file sizes, power
@@ -126,8 +127,8 @@ Your words show up as the request and the answer appears below. The bar then lis
 - It runs on the graphics card when there is one and on the processor otherwise (`voiceDevice`).
   On a PC without a capable graphics card, set `voiceModel` to `onnx-community/whisper-small`:
   about 930 MB and fast on a processor, but noticeably weaker outside English.
-- It picks the language you are speaking from `voiceLanguages` in the settings file (English and
-  Croatian by default). Whisper language codes such as `de` or `fr` can be added.
+- It picks the language you are speaking from `languages` in the settings file (see
+  [Languages](#languages)). Any Whisper language code can be listed there.
 - Set `voiceAutoSend` to `false` to have the text placed in the bar for checking instead of
   being sent straight away.
 
@@ -397,7 +398,7 @@ Tray icon → **Open settings and log folder** → `config.json`. Restart the ap
 | `searchLinks` | `[]` | Your own search buttons, as `{ "name", "url" }` with `{query}` in the address; empty uses the built-in set |
 | `snipHotkey` | `Alt+A` | Shortcut for selecting an area of the screen |
 | `voiceHotkey` | `Alt+V` | Shortcut for voice input |
-| `voiceLanguages` | `["en", "hr"]` | The languages you speak to it; the one being spoken is picked from these |
+| `languages` | English plus your Windows languages | The languages you work in, as two-letter codes, for example `["en", "de"]`. Used for speech, file and document search and instant answers; see [Languages](#languages) |
 | `voiceAutoSend` | `true` | Send the request as soon as you stop talking |
 | `voiceKeepListening` | `true` | Listen again after each answer until nothing more is said |
 | `workFolders` | `[]` | Extra folders for the file list, normally set with `/folders` |
@@ -417,6 +418,31 @@ Tray icon → **Open settings and log folder** → `config.json`. Restart the ap
 
 `activity.log` in the same folder records each request, the tools that ran and the answers. It
 stays on your PC.
+
+## Languages
+
+You can write to the model in any language it knows. The `languages` setting is for the parts of
+the app that work without the model:
+
+- **Speech:** the language being spoken is picked from your list.
+- **File search:** month names ("the invoice from March") and everyday names of documents, so
+  `invoice` also finds a folder called `Rechnungen` when German is in your list.
+- **Document search:** other forms of a word, small words to ignore, and everyday contract and
+  business words across your languages, so `notice period` finds a contract written in German.
+- **Instant answers:** unit and date words, such as `3 stunden in minuten` or `in 2 wochen`.
+
+The first time the app starts, the list is English plus the languages set up in Windows that the
+app has words for: English (`en`), Croatian (`hr`), German (`de`), Spanish (`es`), French (`fr`)
+and Italian (`it`). Change it in the settings file, for example `"languages": ["en", "fr"]`, and
+restart the app. German, Spanish, French and Italian were written without a native speaker
+checking them, so corrections are welcome.
+
+Other codes can be listed too: speech then recognizes that language, and the rest falls back to
+what works in any language (exact words, accents ignored). The bar's own text is in English.
+
+**Adding a language** takes one file: copy `src/lang/en.js` to `src/lang/<code>.js`, translate
+the words in it (lower case, accents left out), and add the file to the list at the top of
+`src/lang/index.js`. `npm test` checks that the file is complete.
 
 ## Good to know
 

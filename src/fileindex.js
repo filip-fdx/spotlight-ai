@@ -17,6 +17,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
+const lang = require('./lang');
 
 const MAX_TOTAL = 250000;
 const MAX_PER_ROOT = 80000;
@@ -201,20 +202,8 @@ function search(query, { limit = 8, kind = 'any', paths = false } = {}) {
   return hits.slice(0, limit);
 }
 
-const MONTHS_EN = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
-const MONTHS_HR = ['sijec', 'veljac', 'ozuj', 'trav', 'svib', 'lip', 'srp', 'kolovoz', 'ruj', 'listopad', 'studen', 'prosin'];
-const FILLER = new Set(['open', 'find', 'show', 'get', 'please', 'the', 'for', 'from', 'and', 'with', 'file', 'files', 'folder', 'document', 'that', 'this', 'mine']);
-
-// Everyday document words in English and Croatian, so "invoice" also finds a folder called "Računi".
-const SAME_THING = [['invoice', 'invoices', 'racun', 'faktur'], ['contract', 'contracts', 'ugovor'], ['offer', 'quote', 'ponud'], ['specification', 'spec', 'specifikacij'], ['picture', 'pictures', 'photo', 'photos', 'slik'], ['report', 'izvjesc', 'izvjestaj']];
-const alternatives = (word) => { const group = SAME_THING.find((g) => g.some((x) => word.startsWith(x))); return group ? group.filter((x) => !word.startsWith(x)) : []; };
-
-/** Which month (0-11) a word names, in English or Croatian, or -1. */
-function monthOf(word) {
-  if (word.length < 3) return -1;
-  const en = MONTHS_EN.findIndex((m) => m.startsWith(word));
-  return en >= 0 ? en : MONTHS_HR.findIndex((m) => word.startsWith(m));
-}
+// Month names, small request words and the names of kinds of document come from the user's languages (src/lang).
+const alternatives = (word) => lang.alternatives(word);
 
 /**
  * For a description rather than a name ("invoice prima topp april"): rank by how many of the words
@@ -222,9 +211,12 @@ function monthOf(word) {
  * last changed in that month. Entries that only match through their folders or the month are left out.
  */
 function searchLoose(query, { limit = 8, kind = 'any' } = {}) {
-  const words = [...new Set(fold(query).split(' ').filter((w) => w.length >= 3 && !FILLER.has(w)))].slice(0, 8);
+  const words = [...new Set(fold(query).split(' ').filter((w) => w.length >= 3 && !lang.isFiller(w)))].slice(0, 8);
   if (!words.length) return [];
-  const months = words.map(monthOf);
+  const months = words.map((w) => lang.monthOf(w));
+  // how each asked month is written in the user's languages; a very short one must start a word ("mai" is not in "email")
+  const spellings = months.map((m) => (m >= 0 ? lang.monthSpellings(m) : []));
+  const named = (e, i) => spellings[i].some((s) => (s.length <= 3 ? ` ${e.lower}`.includes(` ${s}`) : e.lower.includes(s)));
   const others = words.map(alternatives);
   const hits = [];
   for (const e of entries) {
@@ -242,7 +234,7 @@ function searchLoose(query, { limit = 8, kind = 'any' } = {}) {
     words.forEach((w, i) => {
       if (has(w)) return;
       // "october" also finds a name that says it in the other language ("Listopad")
-      if (months[i] >= 0 && (e.lower.includes(MONTHS_HR[months[i]]) || e.lower.includes(MONTHS_EN[months[i]]))) { matched += 1; return; }
+      if (months[i] >= 0 && named(e, i)) { matched += 1; return; }
       if (months[i] >= 0 && months[i] === month) { matched += 1; return; }
       if (others[i].some((x) => e.lower.includes(x))) { matched += 1; return; }
       if (whole === null) whole = fold(path.dirname(e.path));

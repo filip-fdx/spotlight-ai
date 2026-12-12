@@ -8,6 +8,8 @@ const zlib = require('zlib');
 const doctext = require('../src/doctext');
 const textindex = require('../src/textindex');
 
+require('../src/lang').use(['en', 'hr']); // the tests below ask in English and Croatian
+
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spotlight-text-'));
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 

@@ -2,14 +2,22 @@
 /**
  * The text index in a process of its own, so reading thousands of documents never slows the bar.
  * Started by textsearch.js with Electron's own program run as plain Node. Messages in:
- *   { type: 'open', db }                  open (or create) the index file
+ *   { type: 'open', db, languages }       open (or create) the index file; the user's languages for matching
  *   { type: 'sync', files }               bring it in line with this list of documents
- *   { type: 'search', id, query, limit }  answer with { type: 'found', id, hits, partial }
+ *   { type: 'search', id, query, limit, languages }  answer with { type: 'found', id, hits, partial }
  *   { type: 'read', id, path, find }      the text of one document, or the passages around the words in `find`
  */
 const os = require('os');
 const textindex = require('./textindex');
 const doctext = require('./doctext');
+const lang = require('./lang');
+
+let spoken = '';
+/** The user's languages come with the messages, so a change in the settings needs no restart of this process. */
+function useLanguages(codes) {
+  const key = Array.isArray(codes) ? codes.join(',') : '';
+  if (key && key !== spoken) { spoken = key; lang.use(codes); }
+}
 
 const READ_CHARS = 12000;
 
@@ -51,6 +59,7 @@ async function sync(files) {
 process.on('message', (message) => {
   if (!message) return;
   try {
+    useLanguages(message.languages);
     if (message.type === 'open') {
       index = textindex.open(message.db);
       process.send({ type: 'ready', ...index.count() });

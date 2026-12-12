@@ -10,55 +10,10 @@
 const fs = require('fs');
 const { DatabaseSync } = require('node:sqlite');
 const doctext = require('./doctext');
-const { alternatives } = require('./fileindex');
+const lang = require('./lang');
 
 const VERSION = 2; // raising it rebuilds the index from scratch on the next start
 const MAX_WORDS = 8;
-// Words of the request rather than of the document.
-const FILLER = new Set(['open', 'find', 'show', 'get', 'please', 'the', 'for', 'from', 'and', 'with', 'file', 'files', 'folder', 'document', 'documents', 'that', 'this', 'mine', 'which', 'where', 'about', 'mentions', 'mentioning', 'says', 'contains', 'containing', 'has', 'text', 'koji', 'koja', 'koje', 'gdje', 'spominje', 'sadrzi', 'dokument']);
-
-// Everyday contract and business words in English and Croatian (beginnings of words, accents left out). A request in
-// one language then finds a document written in the other: "90 day notice" finds "otkazni rok od 90 dana".
-const BOTH_LANGUAGES = [
-  ['notice', 'otkaz'], ['cancel', 'otkaz', 'storn'], ['terminat', 'rask'], ['day', 'dan'], ['week', 'tjed'], ['month', 'mjesec'], ['year', 'godin'],
-  ['deadline', 'rok'], ['period', 'razdoblj', 'rok'], ['pay', 'placanj', 'uplat', 'isplat'], ['price', 'cijen'], ['amount', 'iznos'], ['total', 'ukup'],
-  ['tax', 'vat', 'porez', 'pdv'], ['warranty', 'guarantee', 'jamstv', 'garancij'], ['deliver', 'isporuk', 'dostav'],
-  ['customer', 'client', 'buyer', 'kupac', 'kupc', 'klijent', 'narucitelj'], ['supplier', 'vendor', 'provider', 'dobavljac', 'izvodac', 'pruzatelj'],
-  ['agreement', 'contract', 'ugovor'], ['service', 'uslug'], ['penalt', 'kazn', 'penal'], ['interest', 'kamat'], ['increase', 'povecanj', 'uvecanj'],
-  ['discount', 'popust', 'rabat'], ['signature', 'signed', 'potpis'], ['address', 'adres'], ['employee', 'worker', 'zaposlenik', 'radnik'], ['salary', 'wage', 'plac', 'placa'],
-];
-
-/** What a word is called in the other language, and its other everyday names (invoice, račun, faktura). */
-function otherWords(plain) {
-  const found = new Set(alternatives(plain));
-  for (const group of BOTH_LANGUAGES) {
-    if (group.some((x) => plain.startsWith(x))) for (const x of group) if (!plain.startsWith(x)) found.add(x);
-  }
-  return [...found];
-}
-
-/** "gradjevina" style spellings aside, đ is the one Croatian letter the tokenizer does not fold: try both d and đ. */
-function dVariants(word) {
-  const spots = [...word].map((c, i) => (c === 'd' || c === 'đ' ? i : -1)).filter((i) => i >= 0).slice(0, 3);
-  const out = new Set([word]);
-  for (let mask = 0; mask < 1 << spots.length; mask++) {
-    const chars = [...word];
-    spots.forEach((at, bit) => { chars[at] = mask & (1 << bit) ? 'đ' : 'd'; });
-    out.add(chars.join(''));
-  }
-  return [...out];
-}
-
-/**
- * The beginning a word shares with its other forms, so "otkaznog roka" finds "otkazni rok": a common Croatian
- * ending or a final vowel is dropped, as long as three letters are left.
- */
-function stem(word) {
-  const cut = word.length >= 5 ? word.replace(/(ima|ama|og|eg|om|em|im|ih|oj)$/, '') : word;
-  if (cut !== word && cut.length >= 3) return cut;
-  return word.length >= 4 ? word.replace(/[aeiou]$/, '') : word;
-}
-
 const foldChar = (c) => { const f = c.toLowerCase().normalize('NFD')[0] || c; return f === 'đ' ? 'd' : f; };
 
 /**
@@ -68,7 +23,7 @@ const foldChar = (c) => { const f = c.toLowerCase().normalize('NFD')[0] || c; re
 function passages(text, find, { around = 450, max = 5 } = {}) {
   const folded = Array.from({ length: text.length }, (_, i) => foldChar(text[i])).join(''); // same length as the text
   const words = [...new Set((String(find || '').match(/[\p{L}\p{N}]+/gu) || []).map((w) => [...w].map(foldChar).join('')).filter((w) => w.length >= 2))]
-    .map((w) => (/^\d+$/.test(w) ? w : stem(w))).slice(0, MAX_WORDS);
+    .map((w) => (/^\d+$/.test(w) ? w : lang.stem(w))).slice(0, MAX_WORDS);
   const spots = [];
   words.forEach((word, which) => {
     for (let at = folded.indexOf(word), n = 0; at >= 0 && n < 60; at = folded.indexOf(word, at + word.length), n++) spots.push({ at, which });
@@ -108,11 +63,11 @@ function buildMatch(query) {
     if (groups.length >= MAX_WORDS) break;
     if (/^\d+$/.test(word)) { groups.push(`"${word}"`); continue; } // 30 is not 300
     const plain = word.normalize('NFD').replace(/\p{M}+/gu, '');
-    if (plain.length < 3 || FILLER.has(plain)) continue;
-    const short = stem(word);
-    const forms = dVariants(short).map((f) => `"${f}"*`);
+    if (plain.length < 3 || lang.isFiller(plain, true)) continue;
+    const short = lang.stem(word);
+    const forms = lang.variants(short).map((f) => `"${f}"*`);
     if (short !== word) forms.push(`"${word}"`); // the word exactly as asked counts once more, so it ranks first
-    for (const other of otherWords(plain.replace(/đ/g, 'd'))) forms.push(`"${other}"*`);
+    for (const other of lang.otherWords(plain.replace(/đ/g, 'd'))) forms.push(`"${other}"*`);
     groups.push(forms.length === 1 ? forms[0] : `(${forms.join(' OR ')})`);
   }
   if (!groups.length) return null;

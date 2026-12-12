@@ -3,6 +3,7 @@ const { app, BrowserWindow, clipboard, desktopCapturer, Tray, Menu, globalShortc
 const path = require('path');
 const { execFile } = require('child_process');
 const sparkle = require('./sparkle');
+const lang = require('./lang');
 const fs = require('fs');
 const os = require('os');
 const { DesktopCommander } = require('./mcp');
@@ -43,7 +44,7 @@ const DEFAULTS = {
   voiceHotkey: 'Alt+V', // open the bar listening: speak the request instead of typing it
   voiceModel: 'onnx-community/whisper-large-v3-turbo', // speech-to-text model, downloaded from Hugging Face on first use (whisper-small is lighter but weaker outside English)
   voiceDevice: 'auto', // where the speech model runs: 'auto' (graphics card, else processor), 'gpu' or 'cpu'
-  voiceLanguages: ['en', 'hr'], // the languages you speak to it; the one being spoken is picked from these
+  languages: ['en'], // the languages you work in; worked out from Windows the first time (see defaultLanguages)
   voiceKeepListening: true, // after the answer, listen again for the next request until nothing more is said
   voiceAutoSend: true, // send the request as soon as you stop talking (false: put it in the bar to check first)
   searchLinks: [], // your own search links, e.g. [{ "name": "Idealo", "url": "https://www.idealo.de/preisvergleich/MainSearchProductCategory.html?q={query}" }]; empty uses the built-in set
@@ -100,9 +101,34 @@ const elevated = safety.isElevated();
 
 const configFile = () => path.join(app.getPath('userData'), 'config.json');
 
+/**
+ * The languages for a new settings file: English plus the languages set up in Windows, when the app
+ * has a word file for them (src/lang). Speech also accepts other Whisper codes added by hand.
+ */
+function defaultLanguages() {
+  const found = ['en'];
+  try {
+    for (const tag of app.getPreferredSystemLanguages()) {
+      const code = String(tag).toLowerCase().slice(0, 2);
+      if (lang.has(code) && !found.includes(code)) found.push(code);
+    }
+  } catch { /* English alone */ }
+  return found;
+}
+
+/** A list of two-letter language codes as written in the settings file, or null when it is not one. */
+function languageList(value) {
+  const list = Array.isArray(value) ? value.filter((x) => typeof x === 'string' && /^[a-z]{2,3}$/i.test(x)).map((x) => x.toLowerCase()) : [];
+  return list.length ? [...new Set(list)] : null;
+}
+
 function loadConfig() {
   try {
-    config = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(configFile(), 'utf8')) };
+    const stored = JSON.parse(fs.readFileSync(configFile(), 'utf8'));
+    config = { ...DEFAULTS, ...stored };
+    // Older versions had a list for speech only; it becomes the list for everything.
+    config.languages = languageList(stored.languages) || languageList(stored.voiceLanguages) || defaultLanguages();
+    delete config.voiceLanguages;
     if (!config.modelContext || typeof config.modelContext !== 'object') config.modelContext = {};
     if (config.preloadContextLength > 0 && config.model && !config.modelContext[config.model]) {
       config.modelContext[config.model] = config.preloadContextLength; // older versions had one size for every model
@@ -110,8 +136,9 @@ function loadConfig() {
     delete config.preloadContextLength;
     delete config.preloadTtlSeconds;
   } catch {
-    config = { ...DEFAULTS };
+    config = { ...DEFAULTS, languages: defaultLanguages() };
   }
+  lang.use(config.languages);
 }
 
 function saveConfig() {
@@ -281,7 +308,7 @@ function logLine(line) {
 // ------------------------------------------------------------------ text index
 
 const textIndexFile = () => path.join(app.getPath('userData'), 'text-index.db');
-const textSearch = createTextSearch({ dbPath: textIndexFile, log: logLine, onChange: (state) => send('text-index', state) });
+const textSearch = createTextSearch({ dbPath: textIndexFile, log: logLine, onChange: (state) => send('text-index', state), languages: () => config.languages });
 let documentSearches = 0; // within the current request, so a model that keeps rephrasing is told to stop
 let textSyncedAt = 0;
 
@@ -573,7 +600,7 @@ const DOCS_SPEC = {
     parameters: {
       type: 'object',
       properties: {
-        query: { type: 'string', description: 'Two to five distinctive words that would be written in the document, in the language of the document, not a sentence. Example: "otkazni rok 30 dana" or "warranty two years". Single words work best; use double quotes only for a phrase you know is written exactly like that.' },
+        query: { type: 'string', description: 'Two to five distinctive words that would be written in the document, in the language of the document, not a sentence. Example: "warranty two years" or "notice period 30 days". Single words work best; use double quotes only for a phrase you know is written exactly like that.' },
       },
       required: ['query'],
     },
@@ -593,7 +620,7 @@ async function searchDocumentsTool(args) {
   const reading = state.working && state.todo ? ` Documents are still being read (${state.done} of ${state.todo} done), so it may turn up in a few minutes.` : '';
   if (late) return { isError: false, detail: 'index busy', text: 'The text index is busy reading documents and did not answer in time. Try again in a moment, or look for the file by name with find_files.' };
   if (!hits.length) {
-    const languages = (Array.isArray(config.voiceLanguages) ? config.voiceLanguages : []).join(', ');
+    const languages = config.languages.join(', ');
     return { isError: false, detail: `nothing found for "${query}"`, text: `No document in the text index (${state.readable.toLocaleString()} documents) contains "${query}".${reading} The documents may be written in another language than the request${languages ? ` (the user's languages: ${languages})` : ''}: translate your words into it and search again with two or three single words, without quotes. Scanned PDFs have no text to search. To look by file name use find_files.${enough}` };
   }
   const date = (ms) => (ms ? new Date(ms).toISOString().slice(0, 10) : '');
@@ -614,7 +641,7 @@ const READ_DOC_SPEC = {
       type: 'object',
       properties: {
         path: { type: 'string', description: 'Full path of the document, for example one from search_documents or find_files.' },
-        find: { type: 'string', description: 'Optional. A few words to look for inside the document, in its language. Example: "otkazni rok" or "ukupan iznos".' },
+        find: { type: 'string', description: 'Optional. A few words to look for inside the document, in its language. Example: "notice period" or "total amount".' },
       },
       required: ['path'],
     },
@@ -1101,7 +1128,7 @@ function wireIpc() {
       const result = await voice.transcribe(samples);
       if (result.note) logLine(`[${new Date().toISOString()}] voice: ${result.note}`);
       // Given noise instead of speech, Whisper tends to answer with one of a few stock phrases. Those are not requests.
-      if (/^(you|thank you|thanks|thanks for watching|bye|hvala|hvala vam|hvala što pratite|titlovi\b.*)[.!?]*$/i.test(result.text)) {
+      if (lang.isSilence(result.text)) {
         logLine(`[${new Date().toISOString()}] voice: ${(samples.length / 16000).toFixed(1)} s heard, but only "${result.text}" came out, which is what the model says for noise; ignored`);
         return { text: '' };
       }
@@ -1349,7 +1376,7 @@ app.whenReady().then(() => {
   });
   voice = createVoice({
     model: () => config.voiceModel || DEFAULTS.voiceModel,
-    languages: () => (Array.isArray(config.voiceLanguages) ? config.voiceLanguages : DEFAULTS.voiceLanguages),
+    languages: () => config.languages,
     device: () => (['auto', 'gpu', 'cpu'].includes(config.voiceDevice) ? config.voiceDevice : 'auto'),
     // Downloaded once. Run from the source folder it sits next to the app; an installed copy cannot write into its own
     // folder (and an update replaces it), so there it goes next to the settings.
