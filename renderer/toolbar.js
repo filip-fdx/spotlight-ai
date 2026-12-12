@@ -119,7 +119,7 @@ tb.on('tb-start', ({ kind, question, follow, before }) => {
   $('output').hidden = false;
   $('foot').hidden = true;
   $('status').hidden = false;
-  $('status').textContent = `${LABELS[kind] || 'Working'}…`;
+  $('status').lastChild.textContent = `${LABELS[kind] || 'Working'}…`;
   scrollDown();
 });
 tb.on('tb-text', ({ text, done, note }) => {

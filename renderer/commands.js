@@ -1,5 +1,5 @@
 'use strict';
-/* global api, $, el, prompt, busy, confirmReq, startTurn, renderAnswer, syncBar, newChat, toggleSettings, closeSheets, turn */
+/* global api, $, el, prompt, busy, confirmReq, startTurn, setStatus, renderAnswer, syncBar, newChat, toggleSettings, closeSheets, turn */
 /**
  * Slash commands. Typing "/" in the bar lists them; they act on the app or on LM Studio
  * directly and are never sent to the model.
@@ -187,7 +187,7 @@ async function useModel(id) {
 async function eject() {
   finish();
   startTurn('/eject');
-  if (turn) turn.status.textContent = 'Unloading…';
+  setStatus('Unloading…');
   const result = await api.command('eject');
   renderAnswer({ text: result.text, done: true, muted: true }, false);
   syncBar();

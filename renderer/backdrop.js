@@ -67,13 +67,15 @@ async function startBackdrop(info) {
     video.srcObject = stream;
     backdrop.stream = stream;
     backdrop.video = video;
-    await video.play();
     const onFrame = () => {
       if (token !== backdrop.token) return;
       drawBackdrops();
       video.requestVideoFrameCallback(onFrame);
     };
+    // Ask for frames before playing: a video nobody is watching yet hands over its first picture
+    // about 0.3 s later, which showed as the blur arriving well after the bar.
     video.requestVideoFrameCallback(onFrame);
+    await video.play();
   } catch (err) {
     // No screen stream: the bar keeps its solid dark glass.
     console.warn('backdrop unavailable:', err && err.name, err && err.message);

@@ -13,6 +13,8 @@ const ICONS = {
   waiting: '<svg viewBox="0 0 16 16" fill="currentColor"><rect x="4" y="3.500" width="2.800" height="9" rx="1"/><rect x="9.200" y="3.500" width="2.800" height="9" rx="1"/></svg>',
   running: '<div class="spinner"></div>',
 };
+// The sparkle shown left of the status text while the model works (animated in style.css).
+const SPARK = '<svg class="spark" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path class="s1" d="M8.5 5C9.1 9.5 10.5 10.9 15 11.5 10.5 12.1 9.1 13.5 8.5 18 7.9 13.5 6.5 12.1 2 11.5 6.5 10.9 7.9 9.5 8.5 5Z"/><path class="s2" d="M15.5 1.5C15.78 3.58 16.42 4.22 18.5 4.5 16.42 4.78 15.78 5.42 15.5 7.5 15.22 5.42 14.58 4.78 12.5 4.5 14.58 4.22 15.22 3.58 15.5 1.5Z"/><path class="s3" d="M3.5 2C3.68 3.38 4.12 3.82 5.5 4 4.12 4.18 3.68 4.62 3.5 6 3.32 4.62 2.88 4.18 1.500 4 2.88 3.82 3.32 3.38 3.5 2Z"/></svg>';
 
 let state = { models: [], model: '', busy: false };
 let busy = false;
@@ -35,6 +37,13 @@ function el(tag, className, text) {
   if (className) node.className = className;
   if (text != null) node.textContent = text;
   return node;
+}
+
+/** Show the working line of the turn in progress with this text. */
+function setStatus(text) {
+  if (!turn || !turn.status.isConnected) return;
+  turn.status.hidden = false;
+  turn.status.lastChild.textContent = text;
 }
 
 function scrollDown() {
@@ -70,7 +79,9 @@ function startTurn(question, pictureUrl) {
   }
   const q = el('div', 'q', question);
   const steps = el('div', 'steps');
-  const status = el('div', 'status', 'Thinking…');
+  const status = el('div', 'status');
+  status.innerHTML = SPARK;
+  status.append(el('span', 'label', 'Thinking…'));
   const answer = el('div', 'a');
   answer.hidden = true;
   node.append(q, steps, status, answer);
@@ -117,10 +128,7 @@ function renderStep(s) {
     turn.steps.append(node);
   }
   node.dataset.state = s.state;
-  if (turn.status.isConnected && (s.state === 'running' || s.state === 'waiting')) {
-    turn.status.hidden = false;
-    turn.status.textContent = s.state === 'waiting' ? 'Waiting for your approval…' : 'Running…';
-  }
+  if (s.state === 'running' || s.state === 'waiting') setStatus(s.state === 'waiting' ? 'Waiting for your approval…' : 'Running…');
   node.querySelector('.dot').innerHTML = ICONS[s.state] || '';
   node.querySelector('.name').textContent = s.title || s.tool || 'Step';
   node.querySelector('.detail').textContent = String(s.detail || '').split('\n')[0];
@@ -320,10 +328,7 @@ api.on('busy', (d) => {
   setMode();
 });
 api.on('status', (d) => {
-  if (turn && turn.status.isConnected) {
-    turn.status.hidden = false;
-    turn.status.textContent = `${d.text}…`;
-  }
+  setStatus(`${d.text}…`);
 });
 api.on('step', renderStep);
 // Search buttons offered by the model: built by the app, opened in the default browser.

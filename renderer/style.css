@@ -53,7 +53,7 @@ body.closing #stage { animation: pop-out 0.18s both; }
   background: linear-gradient(180deg, rgba(8, 8, 10, 0.95) 0%, rgba(26, 26, 30, 0.92) 55%, rgba(52, 52, 58, 0.9) 100%);
   box-shadow: 0 22px 44px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.28);
 }
-.backdrop { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; opacity: 0; transition: opacity 0.25s ease; pointer-events: none; }
+.backdrop { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; opacity: 0; transition: opacity 0.15s ease; pointer-events: none; }
 body.has-shot .backdrop { opacity: 1; }
 .backdrop canvas {
   position: absolute;
@@ -103,6 +103,8 @@ button:focus-visible, #settings input:focus-visible { outline: 2px solid rgba(25
 .stop:hover { background: rgba(255, 255, 255, 0.1); }
 #clear { color: rgba(255, 255, 255, 0.45); }
 #clear:hover { color: #fff; }
+#stop { color: rgba(255, 255, 255, 0.7); }
+#stop:hover { color: #fff; }
 .spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.2); border-top-color: #fff; animation: turn 0.7s linear infinite; }
 @keyframes turn { to { transform: rotate(360deg); } }
 
@@ -192,8 +194,18 @@ button:focus-visible, #settings input:focus-visible { outline: 2px solid rgba(25
 .step .note { margin: 0 0 6px 26px; font-size: 13px; color: var(--dim); }
 .step[data-state='blocked'] .note { color: #ffb9b9; }
 
-.status { font-size: 14px; background: linear-gradient(90deg, rgba(255, 255, 255, 0.35) 20%, #fff 50%, rgba(255, 255, 255, 0.35) 80%) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: shimmer 1.6s linear infinite; width: fit-content; }
+.status { display: flex; align-items: center; gap: 9px; font-size: 14px; width: fit-content; }
+.status .label { background: linear-gradient(90deg, rgba(255, 255, 255, 0.35) 20%, #fff 50%, rgba(255, 255, 255, 0.35) 80%) 0 0 / 200% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: shimmer 1.6s linear infinite; }
 @keyframes shimmer { to { background-position: -200% 0; } }
+
+/* the working sparkle: the large star turns and breathes, the two small ones twinkle in turn */
+.spark { flex: none; width: 18px; height: 18px; overflow: visible; color: #fff; filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.45)); }
+.spark path { transform-box: fill-box; transform-origin: center; }
+.spark .s1 { animation: spark-turn 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+.spark .s2 { animation: spark-twinkle 1.6s ease-in-out infinite; }
+.spark .s3 { animation: spark-twinkle 1.6s ease-in-out -0.8s infinite; }
+@keyframes spark-turn { 50% { transform: rotate(90deg) scale(0.68); } 100% { transform: rotate(180deg); } }
+@keyframes spark-twinkle { 0%, 100% { transform: scale(0.25); opacity: 0.2; } 50% { transform: scale(1); opacity: 1; } }
 
 .a { font-size: 14.5px; line-height: 1.55; color: var(--text); user-select: text; }
 .a.muted { color: var(--faint); }
@@ -229,7 +241,8 @@ button:focus-visible, #settings input:focus-visible { outline: 2px solid rgba(25
 
 @media (prefers-reduced-motion: reduce) {
   body.open #stage, body.closing #stage, #below { animation-duration: 0.01s !important; }
-  .status { animation-duration: 30s; }
+  .status .label { animation-duration: 30s; }
+  .spark path { animation: none; }
 }
 
 /* ---- voice input: the microphone glows with the loudness of what it hears ---- */
