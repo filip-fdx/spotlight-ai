@@ -43,6 +43,23 @@ Anything that reads like a question or an instruction skips this and goes to the
 When a result is offered but you wanted the model, press **Ctrl+Enter**, or arrow down to
 **Ask the model**.
 
+### It knows where your files are
+
+The app keeps a list of your files and folders (names, places and dates, never contents), so
+"open the Kaminski specification" finds the file without searching the disk. Instant results use
+the list as you type, and the model looks things up in it before it tries anything slower.
+
+Which folders are covered is worked out on each PC, nothing is fixed in the code:
+
+- **Your standard folders**: Desktop, Documents, Downloads, Pictures, Videos, Music and OneDrive.
+- **Quick Access**: the folders you pinned or use often in File Explorer, and files you opened
+  recently. If your work lives on another drive, pinning the folder is enough.
+- **Folders you add**: type `/folders` to see what is covered, add a folder with the normal
+  Windows folder window, or remove one you do not want searched.
+
+System folders, hidden folders and bulky ones such as `node_modules` are skipped, and the list
+is refreshed in the background every ten minutes.
+
 ### Say it instead of typing
 
 Press **Alt+V** (or type `/voice`). The bar opens already listening; say what you want and stop
@@ -51,6 +68,9 @@ typed request.
 
 <p align="center"><img src="docs/images/voice.png" width="520" alt="The bar listening, with a microphone that glows as you speak"></p>
 
+- Once the answer is there it listens again, so a conversation needs the shortcut only once. It
+  stops when nothing is said for seven seconds, on Esc, or when the bar closes
+  (`voiceKeepListening`).
 - Enter or a click on the microphone sends what you have said so far; Esc cancels.
 - Speech is recognised on your PC by a Whisper model. The recording is never stored and never
   leaves the machine.
@@ -217,6 +237,7 @@ to the model.
 | `/eject` | Unload the model from memory |
 | `/snip` | Select an area of the screen to ask about |
 | `/voice` | Speak your request instead of typing it |
+| `/folders` | See, add or remove the folders that are searched for files |
 | `/clear` | Start a new conversation |
 | `/settings` | Token, server address, web search key, start with Windows |
 
@@ -320,6 +341,10 @@ Tray icon → **Open settings and log folder** → `config.json`. Restart the ap
 | `voiceHotkey` | `Alt+V` | Shortcut for voice input |
 | `voiceLanguages` | `["en", "hr"]` | The languages you speak to it; the one being spoken is picked from these |
 | `voiceAutoSend` | `true` | Send the request as soon as you stop talking |
+| `voiceKeepListening` | `true` | Listen again after each answer until nothing more is said |
+| `workFolders` | `[]` | Extra folders for the file list, normally set with `/folders` |
+| `excludedFolders` | `[]` | Folders left out of the file list, normally set with `/folders` |
+| `indexQuickAccess` | `true` | Include the folders from File Explorer's Quick Access |
 | `voiceModel` | `onnx-community/whisper-large-v3-turbo` | Speech model, downloaded from Hugging Face on first use |
 | `voiceDevice` | `auto` | Where the speech model runs: `auto` (graphics card, else processor), `gpu` or `cpu` |
 | `toolbarTrigger` | `hotkey` | `hotkey`, `copy` (whenever you copy text) or `off` |

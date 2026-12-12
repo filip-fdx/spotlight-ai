@@ -10,16 +10,11 @@
  * Everything here is a lookup in memory, so it answers in a few milliseconds.
  * The model is only involved when you choose to ask it.
  */
-const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const { execFile } = require('child_process');
 const { startApps } = require('./localtools');
+const fileIndex = require('./fileindex');
 
-const MAX_ENTRIES = 80000;
-const MAX_DEPTH = 4;
-const INDEX_MAX_AGE_MS = 10 * 60 * 1000;
-const SKIP_DIRS = new Set(['node_modules', 'appdata', '$recycle.bin', '__pycache__', 'venv', 'site-packages']);
 const APP_ALIASES = { 'vs code': 'visual studio code', vscode: 'visual studio code', code: 'visual studio code', chrome: 'google chrome', edge: 'microsoft edge', explorer: 'file explorer', calc: 'calculator', cmd: 'command prompt' };
 const NOISE = /\b(uninstall|readme|help|website|documentation|release notes|license|manual)\b/;
 
@@ -86,75 +81,10 @@ function formatNumber(n) {
 
 // ---------------------------------------------------------------- files
 
-let index = [];
-let indexedAt = 0;
-let indexing = null;
-let recentNames = new Set();
-
-function roots() {
-  const home = os.homedir();
-  const list = ['Desktop', 'Documents', 'Downloads', 'Pictures', 'Videos', 'Music'].map((d) => path.join(home, d));
-  if (process.env.OneDrive) list.push(process.env.OneDrive);
-  return [...new Set(list.map((p) => p.toLowerCase()))].map((lower) => list.find((p) => p.toLowerCase() === lower)).filter((p) => fs.existsSync(p));
-}
-
-/** Walk the usual folders (a few levels deep) and remember every file and folder name. */
-async function buildIndex() {
-  const entries = [];
-  const queue = roots().map((dir) => ({ dir, depth: 0 }));
-  for (const { dir } of queue) entries.push({ name: path.basename(dir), lower: norm(path.basename(dir)), path: dir, dir: true });
-  const seen = new Set();
-  while (queue.length && entries.length < MAX_ENTRIES) {
-    const { dir, depth } = queue.shift();
-    const key = dir.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    let items;
-    try { items = await fs.promises.readdir(dir, { withFileTypes: true }); } catch { continue; }
-    for (const item of items) {
-      const name = item.name;
-      if (name.startsWith('.') || name.startsWith('~$') || name === 'desktop.ini' || name === 'Thumbs.db') continue;
-      const isDir = item.isDirectory();
-      if (isDir && SKIP_DIRS.has(name.toLowerCase())) continue;
-      entries.push({ name, lower: norm(name), path: path.join(dir, name), dir: isDir });
-      if (isDir && depth + 1 < MAX_DEPTH) queue.push({ dir: path.join(dir, name), depth: depth + 1 });
-      if (entries.length >= MAX_ENTRIES) break;
-    }
-  }
-  try {
-    const recent = await fs.promises.readdir(path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Recent'));
-    recentNames = new Set(recent.filter((f) => f.endsWith('.lnk')).map((f) => norm(f.slice(0, -4))));
-  } catch {
-    recentNames = new Set();
-  }
-  index = entries;
-  indexedAt = Date.now();
-}
-
-function refreshIndex() {
-  if (indexing || Date.now() - indexedAt < INDEX_MAX_AGE_MS) return indexing || Promise.resolve();
-  indexing = buildIndex().catch(() => {}).finally(() => { indexing = null; });
-  return indexing;
-}
-
+/** Files and folders by name, from the shared file index (see fileindex.js). */
 function searchFiles(query, limit) {
-  const q = norm(query);
-  const words = q.split(' ').filter(Boolean);
-  if (q.length < 3 || !words.length) return [];
-  const hits = [];
-  for (const e of index) {
-    let ok = true;
-    for (const w of words) if (!e.lower.includes(w)) { ok = false; break; }
-    if (!ok) continue;
-    const stem = e.lower.replace(/\.[a-z0-9]{1,5}$/, '');
-    let score = e.lower === q || stem === q ? 100 : e.lower.startsWith(q) ? 82 : e.lower.split(' ').some((w) => w.startsWith(words[0])) ? 62 : 45;
-    if (recentNames.has(e.lower)) score += 12; // something you opened lately is more likely what you mean
-    if (e.dir) score -= 3;
-    score -= Math.min(e.lower.length, 80) / 40;
-    hits.push({ e, score });
-  }
-  hits.sort((a, b) => b.score - a.score);
-  return hits.slice(0, limit).map(({ e, score }) => ({ kind: e.dir ? 'folder' : 'file', title: e.name, subtitle: path.dirname(e.path), target: e.path, score }));
+  if (norm(query).length < 3) return [];
+  return fileIndex.search(query, { limit }).map((hit) => ({ kind: hit.dir ? 'folder' : 'file', title: hit.name, subtitle: path.dirname(hit.path), target: hit.path, score: hit.score }));
 }
 
 // ---------------------------------------------------------------- apps
@@ -250,7 +180,7 @@ async function run(id, { shell, clipboard }) {
 /** Load the app list and file index in the background. Safe to call often. */
 function warm() {
   if (!apps.length) loadApps(false);
-  refreshIndex();
+  fileIndex.refresh();
 }
 
-module.exports = { query, run, warm, calculate, formatNumber, searchFiles, searchApps, buildIndex, loadApps, stats: () => ({ apps: apps.length, files: index.length }) };
+module.exports = { query, run, warm, calculate, formatNumber, searchFiles, searchApps, loadApps, stats: () => ({ apps: apps.length, files: fileIndex.status().total }) };

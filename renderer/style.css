@@ -32,23 +32,19 @@ html, body {
 #root { padding: var(--pad); }
 #stage { transform-origin: 50% 31px; }
 
-/* ---- appear / disappear: a bubbly, jelly-like pop ------------------------- */
-body.closed #stage { opacity: 0; transform: scale(0.5); }
-body.open #stage { animation: pop-in 0.62s both; }
-body.closing #stage { animation: pop-out 0.22s both; }
+/* ---- appear / disappear: a soft pop with one small overshoot ---------------- */
+body.closed #stage { opacity: 0; transform: scale(0.86); }
+body.open #stage { animation: pop-in 0.38s both; }
+body.closing #stage { animation: pop-out 0.18s both; }
 @keyframes pop-in {
-  0% { opacity: 0; transform: scale(0.5); animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
-  14% { opacity: 1; }
-  36% { transform: scale(1.1, 1.07); animation-timing-function: ease-in-out; }
-  56% { transform: scale(0.955, 0.975); animation-timing-function: ease-in-out; }
-  76% { transform: scale(1.028, 1.012); animation-timing-function: ease-in-out; }
-  90% { transform: scale(0.994, 0.998); animation-timing-function: ease-in-out; }
+  0% { opacity: 0; transform: scale(0.86); animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
+  30% { opacity: 1; }
+  60% { transform: scale(1.025, 1.018); animation-timing-function: ease-in-out; }
   100% { opacity: 1; transform: scale(1); }
 }
 @keyframes pop-out {
-  0% { opacity: 1; transform: scale(1); animation-timing-function: ease-out; }
-  30% { opacity: 1; transform: scale(1.07, 1.04); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5); }
-  100% { opacity: 0; transform: scale(0.5); }
+  0% { opacity: 1; transform: scale(1); animation-timing-function: ease-in; }
+  100% { opacity: 0; transform: scale(0.9); }
 }
 
 /* ---- glass: a blurred picture of the screen behind, under a dark tint ---- */
@@ -118,12 +114,11 @@ button:focus-visible, #settings input:focus-visible { outline: 2px solid rgba(25
   transform-origin: 50% 0;
   overflow: hidden;
 }
-#below:has(> section:not([hidden]):not(:empty)) { display: block; animation: drop-in 0.55s both; }
+#below:has(> section:not([hidden]):not(:empty)) { display: block; animation: drop-in 0.34s both; }
 @keyframes drop-in {
-  0% { opacity: 0; transform: translateY(-14px) scale(0.8); animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
-  40% { opacity: 1; transform: translateY(2px) scale(1.04, 1.03); animation-timing-function: ease-in-out; }
-  65% { transform: scale(0.985); animation-timing-function: ease-in-out; }
-  100% { transform: none; }
+  0% { opacity: 0; transform: translateY(-8px) scale(0.94); animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
+  65% { opacity: 1; transform: translateY(0) scale(1.012); animation-timing-function: ease-in-out; }
+  100% { opacity: 1; transform: none; }
 }
 #below > section + section:not([hidden]) { border-top: 1px solid var(--line); }
 

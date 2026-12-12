@@ -97,10 +97,22 @@ function tidy(text) {
     .trim();
 }
 
+let loaded = null; // what was asked for: { model, cacheDir, device }
+
+async function recognise(audio, languages) {
+  const multilingual = !!asr.model.generation_config.is_multilingual;
+  const language = multilingual ? (await detectLanguage(audio, languages)) || 'en' : null;
+  const options = multilingual ? { language, task: 'transcribe' } : {};
+  if (audio.length > 16000 * 29) Object.assign(options, { chunk_length_s: 30, stride_length_s: 5 });
+  const out = await asr(audio, options);
+  return { text: tidy(out.text), language };
+}
+
 process.on('message', async (message) => {
   if (!message || typeof message !== 'object') return;
   if (message.type === 'load') {
     try {
+      loaded = { model: message.model, cacheDir: message.cacheDir, device: message.device };
       await load(message.model, message.cacheDir, message.device);
       process.send({ type: 'ready', device: usedDevice });
     } catch (err) {
@@ -111,13 +123,21 @@ process.on('message', async (message) => {
     try {
       if (!asr) throw new Error('The speech model is not loaded.');
       const audio = message.audio instanceof Float32Array ? message.audio : new Float32Array(message.audio);
-      const multilingual = !!asr.model.generation_config.is_multilingual;
       const languages = Array.isArray(message.languages) ? message.languages.filter((x) => typeof x === 'string') : [];
-      const language = multilingual ? (await detectLanguage(audio, languages)) || 'en' : null;
-      const options = multilingual ? { language, task: 'transcribe' } : {};
-      if (audio.length > 16000 * 29) Object.assign(options, { chunk_length_s: 30, stride_length_s: 5 });
-      const out = await asr(audio, options);
-      process.send({ type: 'result', id: message.id, text: tidy(out.text), language, ms: Date.now() - started });
+      let result;
+      let note = '';
+      try {
+        result = await recognise(audio, languages);
+      } catch (err) {
+        // The graphics card can refuse work when it is busy or its driver resets. Unless the user insisted
+        // on it, load the model on the processor instead and do this recording again there.
+        if (usedDevice !== 'graphics card' || !loaded || loaded.device === 'gpu') throw err;
+        note = `the graphics card failed (${String((err && err.message) || err).slice(0, 160)}), so the processor is used from now on`;
+        asr = null;
+        await load(loaded.model, loaded.cacheDir, 'cpu');
+        result = await recognise(audio, languages);
+      }
+      process.send({ type: 'result', id: message.id, ...result, device: usedDevice, note, ms: Date.now() - started });
     } catch (err) {
       process.send({ type: 'error', id: message.id, message: String((err && err.message) || err) });
     }

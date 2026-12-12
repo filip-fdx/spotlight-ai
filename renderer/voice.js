@@ -15,6 +15,9 @@ const TICK_MS = 50;
 const voice = {
   state: 'idle', // idle | listening | transcribing
   autoSend: true,
+  keepListening: true, // listen again once the answer is there, until nothing more is said
+  talking: false, // a spoken request is being answered: the next thing will be spoken too
+  again: false, // this round of listening followed an answer (it ends quietly if nothing is said)
   progress: 100, // model download, percent
   stream: null,
   context: null,
@@ -56,6 +59,7 @@ function releaseMicrophone() {
 
 /** Stop without using what was said (Esc, or the bar closing). */
 function cancelVoice() {
+  voice.talking = false;
   if (voice.state === 'idle') return;
   voice.run++;
   releaseMicrophone();
@@ -112,8 +116,10 @@ async function finishVoice() {
     const text = result && result.text ? result.text.trim() : '';
     if (!text) return note('Voice', 'I did not catch that. Press the shortcut and try again.');
     prompt.value = text;
-    if (voice.autoSend) ask();
-    else prompt.focus();
+    if (voice.autoSend) {
+      voice.talking = voice.keepListening;
+      ask();
+    } else prompt.focus();
   } catch (err) {
     if (run !== voice.run) return;
     releaseMicrophone();
@@ -126,6 +132,9 @@ async function startVoice(options) {
   if (voice.state !== 'idle' || busy || confirmReq) return;
   const run = ++voice.run;
   voice.autoSend = !options || options.autoSend !== false;
+  voice.keepListening = !options || options.keepListening !== false;
+  voice.again = !!(options && options.again);
+  voice.talking = false;
   closeSheets();
   prompt.value = '';
   setVoiceState('listening');
@@ -175,8 +184,9 @@ async function startVoice(options) {
       }
       if (spoke && quietMs >= SILENCE_MS) finishVoice();
       else if (!spoke && elapsed > NO_SPEECH_MS) {
+        const quietly = voice.again; // after an answer, silence simply ends the conversation
         cancelVoice();
-        note('Voice', 'I did not hear anything. Press the shortcut and speak after "Listening…" appears.');
+        if (!quietly) note('Voice', 'I did not hear anything. Press the shortcut and speak after "Listening…" appears.');
       } else if (elapsed > MAX_MS) finishVoice();
     }, TICK_MS);
   } catch (err) {
@@ -190,6 +200,7 @@ async function startVoice(options) {
 $('mic').addEventListener('click', () => finishVoice());
 // While listening, Enter sends what has been said so far and Esc cancels; other keys do nothing.
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') voice.talking = false; // Esc always ends the spoken conversation
   if (voice.state === 'idle') return;
   e.preventDefault();
   e.stopPropagation();
@@ -203,3 +214,11 @@ api.on('voice-progress', (percent) => {
   if (voice.state !== 'idle') syncBar();
 });
 api.on('hiding', cancelVoice);
+// A spoken request has been answered: listen for the next one, so a conversation needs the shortcut only once.
+api.on('busy', (d) => {
+  if (d.busy || !voice.talking) return;
+  setTimeout(() => {
+    if (!voice.talking || busy || confirmReq || !document.body.classList.contains('open')) return;
+    startVoice({ autoSend: voice.autoSend, keepListening: true, again: true });
+  }, 300);
+});

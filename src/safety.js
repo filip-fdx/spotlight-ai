@@ -548,6 +548,9 @@ function classify(tool, args, ctx) {
       if (args.action === 'empty') return guardElevated(out('confirm', 'Empty the Recycle Bin', 'Everything in the Recycle Bin', 'Cannot be undone: everything in the bin is removed permanently'));
       return out('block', 'Recycle Bin', String(args.action), 'that is not something the Recycle Bin tool can do');
     }
+    case 'find_files':
+      // A lookup in the app's own list of file names; nothing is opened or changed.
+      return out('allow', 'Find files', args.query);
     case 'search_links':
       // Only builds links for the user to click; nothing is sent anywhere.
       return out('allow', 'Search links', args.query);

@@ -12,6 +12,7 @@ const COMMANDS = [
   { name: 'eject', hint: 'Unload the model from memory', run: eject },
   { name: 'snip', hint: 'Select an area of the screen to ask about', run: () => { finish(); api.command('snip').then((res) => { if (res && res.text) note('/snip', res.text); }); } },
   { name: 'voice', hint: 'Speak your request instead of typing it', run: () => { finish(); api.voiceStart(); } },
+  { name: 'folders', hint: 'Which folders are searched for files', run: showFolders },
   { name: 'clear', hint: 'Start a new conversation', run: () => { finish(); newChat(); } },
   { name: 'settings', hint: 'Token, server address, web search key, start with Windows', run: () => { finish(); toggleSettings(true); } },
 ];
@@ -20,6 +21,7 @@ let rows = []; // what the list currently shows: { label, hint, tag, run, disabl
 let selected = 0;
 let modelInfo = null; // answer to the last "which models are there" question
 let contextInfo = null; // answer to the last "what context size is set" question
+let folderInfo = null; // answer to the last "which folders are indexed" question
 
 function close() {
   rows = [];
@@ -32,6 +34,7 @@ function finish() {
   prompt.value = '';
   modelInfo = null;
   contextInfo = null;
+  folderInfo = null;
   close();
 }
 
@@ -90,6 +93,33 @@ function update() {
       const current = rows.findIndex((r) => r.label === modelInfo.current);
       if (selected >= rows.length || (filter === '' && current >= 0 && selected === 0)) selected = Math.max(0, current);
     }
+  } else if (/^\/folders(\s|$)/i.test(typed)) {
+    const change = (arg) => async () => {
+      rows = [{ label: arg.add ? 'Choose a folder in the window that opened…' : 'Updating the index…', disabled: true }];
+      draw();
+      folderInfo = await api.command('folders', arg);
+      prompt.focus();
+      if (/^\/folders(\s|$)/i.test(prompt.value)) update();
+    };
+    if (!folderInfo) {
+      rows = [{ label: 'Looking at the folders…', disabled: true }];
+      api.command('folders').then((info) => {
+        folderInfo = info;
+        if (/^\/folders(\s|$)/i.test(prompt.value)) update();
+      });
+    } else {
+      rows = [
+        { label: `${folderInfo.total.toLocaleString()} files and folders are indexed`, hint: folderInfo.message || 'Enter on a folder removes it', disabled: true },
+        { label: 'Add a folder…', hint: 'Opens a folder window', run: change({ add: true }) },
+        ...folderInfo.roots.map((root) => ({
+          label: root.path,
+          tag: root.missing ? `${root.kind} · not found right now` : `${root.kind} · ${root.count.toLocaleString()}`,
+          run: change({ remove: root.path }),
+        })),
+        ...folderInfo.removed.map((folder) => ({ label: folder, tag: 'removed · Enter puts it back', run: change({ restore: folder }) })),
+      ];
+      if (selected === 0) selected = 1; // the first row is information, not a choice
+    }
   } else if (/^\/context(\s|$)/i.test(typed)) {
     const wanted = typed.replace(/^\/context\s*/i, '').trim().toLowerCase();
     if (!contextInfo) {
@@ -132,6 +162,14 @@ function showModels() {
   update();
 }
 
+function showFolders() {
+  prompt.value = '/folders ';
+  folderInfo = null;
+  selected = 0;
+  prompt.focus();
+  update();
+}
+
 function showContext() {
   prompt.value = '/context ';
   contextInfo = null;
@@ -169,7 +207,7 @@ document.addEventListener('keydown', (e) => {
     draw();
   } else if (e.key === 'Tab') {
     stop();
-    if (usable && rows[selected].label.startsWith('/')) { prompt.value = rows[selected].label + (['/models', '/context'].includes(rows[selected].label) ? ' ' : ''); update(); }
+    if (usable && rows[selected].label.startsWith('/')) { prompt.value = rows[selected].label + (['/models', '/context', '/folders'].includes(rows[selected].label) ? ' ' : ''); update(); }
   } else if (e.key === 'Enter') {
     stop(); // a line starting with "/" is never sent to the model
     if (usable && rows[selected] && rows[selected].run) rows[selected].run();

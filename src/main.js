@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, clipboard, desktopCapturer, Tray, Menu, globalShortcut, ipcMain, screen, nativeImage, safeStorage, shell } = require('electron');
+const { app, BrowserWindow, clipboard, desktopCapturer, Tray, Menu, globalShortcut, ipcMain, screen, nativeImage, safeStorage, shell, dialog } = require('electron');
 const path = require('path');
 const { execFile } = require('child_process');
 const fs = require('fs');
@@ -14,6 +14,7 @@ const documents = require('./document');
 const { createSnipper } = require('./snip');
 const web = require('./web');
 const instant = require('./instant');
+const fileIndex = require('./fileindex');
 const recycleBin = require('./recyclebin');
 const { migrateUserData } = require('./migrate');
 const { preloadModel, loadedModels, unloadModels, modelCatalog } = require('./warmup');
@@ -40,10 +41,16 @@ const DEFAULTS = {
   voiceModel: 'onnx-community/whisper-large-v3-turbo', // speech-to-text model, downloaded from Hugging Face on first use (whisper-small is lighter but weaker outside English)
   voiceDevice: 'auto', // where the speech model runs: 'auto' (graphics card, else processor), 'gpu' or 'cpu'
   voiceLanguages: ['en', 'hr'], // the languages you speak to it; the one being spoken is picked from these
+  voiceKeepListening: true, // after the answer, listen again for the next request until nothing more is said
   voiceAutoSend: true, // send the request as soon as you stop talking (false: put it in the bar to check first)
   searchLinks: [], // your own search links, e.g. [{ "name": "Idealo", "url": "https://www.idealo.de/preisvergleich/MainSearchProductCategory.html?q={query}" }]; empty uses the built-in set
   searchKeyEnc: '', // Brave Search API key (encrypted); web search is offered to the model only when this is set
   maxSteps: 20,
+  // The file index (instant results and the model's find_files). Standard folders and Quick Access are found
+  // automatically; these two lists hold what was added or removed with /folders.
+  workFolders: [],
+  excludedFolders: [],
+  indexQuickAccess: true,
   // One-click choices under the toolbar's Rewrite button: a short label and what the model is told to do.
   rewritePresets: [
     { label: 'Fix grammar', instruction: 'Fix spelling, grammar and punctuation. Change nothing else.' },
@@ -73,6 +80,7 @@ let snipping = false; // true while an area is being selected (the bar hides for
 let hotkeyRetry = null;
 let toolbarHotkeyRetry = null;
 let toolbarHotkeyOk = null;
+let pickingFolder = false;
 let voice = null;
 let voiceHotkeyRetry = null;
 let voiceHotkeyOk = null;
@@ -217,6 +225,7 @@ function systemPrompt() {
           '- You cannot see search results or current prices. When the user wants to buy something, find prices or reviews, or look something up online, call search_links with only the exact product name (brand and model, no words like price or comparison; for two products, both names with " vs " between them). That gives them buttons that run the search in their browser. It does not search for you, so never say "I searched" or "I found". Then answer briefly: what it is, the price information you have (see the price rule below), and that the buttons below search for current offers. Never invent shops or links.',
         ]),
     '- You cannot see the screen unless you call look_at_screen. Whenever the user talks about what is visibly in front of them rather than a document\'s text ("here", "these settings", "where do I click next", "what does this error mean", "what is this button"), call look_at_screen first, then answer from the picture. Describe where things are in words (for example: top right, left sidebar, the third tab).',
+    '- When the user names or describes a file or folder ("the Kaminski specification", "my invoices folder"), call find_files first to get its full path. Only search with a command if find_files finds nothing.',
     '- To open an installed app, ALWAYS use open_app with the app name. Never say an app is not installed unless open_app said so.',
     '- To open a website, file or folder use start_process with: Start-Process "<path or URL>"',
     '- Always use absolute Windows paths. Prefer one precise command over many small ones.',
@@ -313,6 +322,7 @@ function createWindow() {
   win.on('blur', () => {
     // Behave like Spotlight: click away to dismiss. But never vanish mid-task or mid-question.
     if (Date.now() - shownAt < 250) return;
+    if (pickingFolder) return; // the folder window of /folders is open
     if (process.env.SPOTLIGHT_AI_KEEP_OPEN) return; // developer aid: keep the bar up while staging screenshots
     if (agent && (agent.busy || pendingConfirms.size)) return;
     hideWindow();
@@ -480,6 +490,48 @@ async function moveToBinTool(args) {
   if (result.done.length) parts.push(`Moved to the Recycle Bin (can be restored): ${result.done.join('; ')}`);
   if (result.failed.length) parts.push(`Could not move: ${result.failed.join('; ')}`);
   return { isError: result.done.length === 0, detail: paths.map((p) => path.basename(p)).join(', '), text: parts.join('\n') || 'Nothing was moved.' };
+}
+
+const FIND_SPEC = {
+  type: 'function',
+  function: {
+    name: 'find_files',
+    description: "Find the user's files and folders by name. Instant: it looks in a ready-made list of their Desktop, Documents, Downloads, pinned and work folders (names only, not contents). Use it FIRST whenever the user refers to a file or folder by name or description, before any search command. Returns full paths with the date each was last changed.",
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'A few words from the name, not a sentence. Example: "kaminski specification" or "invoice march". Add the extension to narrow it down: "report pdf".' },
+        kind: { type: 'string', enum: ['any', 'file', 'folder'], description: 'Limit the results to files or to folders. Default: any.' },
+      },
+      required: ['query'],
+    },
+  },
+};
+
+async function findFilesTool(args) {
+  const query = String(args.query || '').trim().slice(0, 200);
+  if (!query) return { text: 'ERROR: give a few words from the file or folder name.', isError: true };
+  await fileIndex.refresh();
+  const kind = ['file', 'folder'].includes(args.kind) ? args.kind : 'any';
+  let hits = fileIndex.search(query, { limit: 13, kind, paths: true });
+  let loose = false;
+  if (!hits.length) {
+    // No name has all the words (it was a description, not a name): show what has the most of them.
+    hits = fileIndex.searchLoose(query, { limit: 13, kind });
+    loose = hits.length > 0;
+  }
+  const state = fileIndex.status();
+  if (!hits.length) {
+    return { isError: false, detail: 'nothing found', text: `Nothing with those words in its name is in the file index (${state.total.toLocaleString()} files and folders from ${state.roots.filter((r) => !r.missing).length} folders). Try fewer or different words. If it may be somewhere else on the disk, search with a command.` };
+  }
+  const more = hits.length > 12;
+  const date = (ms) => (ms ? new Date(ms).toISOString().slice(0, 10) : '');
+  const lines = hits.slice(0, 12).map((hit) => `- ${hit.path}${hit.dir ? ' (folder)' : hit.mtime ? ` (changed ${date(hit.mtime)})` : ''}`);
+  return {
+    isError: false,
+    detail: `${Math.min(hits.length, 12)} found`,
+    text: `${loose ? 'No name has all of those words. Names with the most of them' : 'Matches'}, best first:\n${lines.join('\n')}${more ? '\n(more exist; add a word to narrow it down)' : ''}`,
+  };
 }
 
 const BIN_SPEC = {
@@ -847,7 +899,7 @@ function startVoice() {
   showWindow();
   if (agent.busy || pendingConfirms.size > 0) return; // something is still running: just show it
   voice.warm().catch(() => {}); // a failure is reported when the recording is handed over
-  send('voice-start', { autoSend: config.voiceAutoSend !== false });
+  send('voice-start', { autoSend: config.voiceAutoSend !== false, keepListening: config.voiceKeepListening !== false });
 }
 
 /** The toolbar shortcut is only held while the toolbar is set to appear on it. */
@@ -920,12 +972,13 @@ function wireIpc() {
     if (!(samples instanceof Float32Array) || samples.length < 16000 * 0.3 || samples.length > 16000 * 90) return { text: '' };
     try {
       const result = await voice.transcribe(samples);
+      if (result.note) logLine(`[${new Date().toISOString()}] voice: ${result.note}`);
       // Given noise instead of speech, Whisper tends to answer with one of a few stock phrases. Those are not requests.
       if (/^(you|thank you|thanks|thanks for watching|bye|hvala|hvala vam|hvala što pratite|titlovi\b.*)[.!?]*$/i.test(result.text)) {
         logLine(`[${new Date().toISOString()}] voice: ${(samples.length / 16000).toFixed(1)} s heard, but only "${result.text}" came out, which is what the model says for noise; ignored`);
         return { text: '' };
       }
-      logLine(`[${new Date().toISOString()}] voice: ${(samples.length / 16000).toFixed(1)} s of speech${result.language ? ` (${result.language})` : ''} transcribed in ${(result.ms / 1000).toFixed(1)} s`);
+      logLine(`[${new Date().toISOString()}] voice: ${(samples.length / 16000).toFixed(1)} s of speech${result.language ? ` (${result.language})` : ''} transcribed on the ${result.device || 'processor'} in ${(result.ms / 1000).toFixed(1)} s`);
       return { text: result.text, language: result.language };
     } catch (err) {
       logLine(`[${new Date().toISOString()}] voice: failed: ${err.message}`);
@@ -1014,6 +1067,47 @@ function wireIpc() {
       const untrained = catalog[arg] && catalog[arg].trainedForToolUse === false;
       return { text: `Now using ${arg}. It loads on your next request.${untrained ? ' Note: LM Studio lists this model as not trained for tool use, so it may struggle to run commands.' : ''}` };
     }
+    if (name === 'folders') {
+      // Which folders the file index covers. arg: undefined (show), { add: true } (pick one), { remove: path }, { restore: path }
+      const listOf = (key) => (Array.isArray(config[key]) ? config[key].filter((x) => typeof x === 'string') : []);
+      const same = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+      let changed = false;
+      let message = '';
+      if (arg && arg.add) {
+        pickingFolder = true; // the folder window takes the keyboard; that must not close the bar
+        let picked;
+        try {
+          picked = await dialog.showOpenDialog({ title: 'Add a folder to the file index', properties: ['openDirectory'] });
+        } finally {
+          pickingFolder = false;
+        }
+        showWindow();
+        const folder = picked && !picked.canceled && picked.filePaths[0];
+        if (folder) {
+          config.excludedFolders = listOf('excludedFolders').filter((x) => !same(x, folder));
+          if (!listOf('workFolders').some((x) => same(x, folder))) config.workFolders = [...listOf('workFolders'), folder];
+          changed = true;
+          message = `Added ${folder}`;
+        }
+      } else if (arg && typeof arg.remove === 'string') {
+        config.workFolders = listOf('workFolders').filter((x) => !same(x, arg.remove));
+        if (!listOf('excludedFolders').some((x) => same(x, arg.remove))) config.excludedFolders = [...listOf('excludedFolders'), arg.remove];
+        changed = true;
+        message = `Removed ${arg.remove}`;
+      } else if (arg && typeof arg.restore === 'string') {
+        config.excludedFolders = listOf('excludedFolders').filter((x) => !same(x, arg.restore));
+        changed = true;
+        message = `Put back ${arg.restore}`;
+      }
+      if (changed) {
+        saveConfig();
+        logLine(`[${new Date().toISOString()}] /folders: ${message}`);
+        await fileIndex.refresh(true);
+      } else {
+        await fileIndex.refresh();
+      }
+      return { ...fileIndex.status(), removed: listOf('excludedFolders'), message };
+    }
     if (name === 'snip') {
       if (agent.busy) return { text: 'A task is still running. Stop it first (Esc), then select an area.' };
       snipper.start();
@@ -1054,6 +1148,8 @@ app.whenReady().then(() => {
   }
   detectHomeCountry();
   instant.warm();
+  fileIndex.configure(() => ({ workFolders: config.workFolders, excludedFolders: config.excludedFolders, quickAccess: config.indexQuickAccess !== false }));
+  localTools.register(FIND_SPEC, findFilesTool);
   localTools.register(TO_BIN_SPEC, moveToBinTool);
   localTools.register(BIN_SPEC, recycleBinTool);
   localTools.register(LINKS_SPEC, searchLinksTool);
