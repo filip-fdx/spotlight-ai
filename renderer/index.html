@@ -37,10 +37,16 @@
           <label>Server address
             <input id="set-url" type="text" autocomplete="off" spellcheck="false">
           </label>
-          <label>Web search key (optional)
-            <input id="set-search" type="password" autocomplete="off" placeholder="Brave Search API key">
+          <label>Web search service
+            <select id="set-service">
+              <option value="brave">Brave Search</option>
+              <option value="tavily">Tavily</option>
+            </select>
           </label>
-          <p class="help">Lets the model search the web, for example for prices and where to buy something. Without it, it opens a browser search instead.</p>
+          <label>Web search key (optional)
+            <input id="set-search" type="password" autocomplete="off" placeholder="Paste the key">
+          </label>
+          <p class="help">With a key the model searches the whole web: shops, prices, reviews. Without one it searches news and Wikipedia.</p>
           <label class="row"><input id="set-auto" type="checkbox"> Start with Windows</label>
           <div class="actions">
             <span id="set-msg" class="help"></span>

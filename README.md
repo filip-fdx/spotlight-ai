@@ -15,8 +15,9 @@ reads the document you have open and looks at your screen. Select text anywhere 
 toolbar summarizes, translates or rewrites it.
 
 Everything runs locally, speech recognition included. The only requests that leave the app go to
-your own LM Studio server. Web search is off by default; if you turn it on, search words go to a
-search service and the app loads the pages it reads.
+your own LM Studio server, with one exception: when a question needs the web, the search words go
+to a search service and the app loads the pages it reads. A search that would use something from
+your files or screen asks you first, and web search can be turned off (`keylessSearch`).
 
 - [What it can do](#what-it-can-do)
 - [The selection toolbar](#the-selection-toolbar)
@@ -206,8 +207,30 @@ without a picture.
 
 <p align="center"><img src="docs/images/search-links.png" width="520" alt="Search buttons under the answer"></p>
 
-With an optional web search key (see [Setup](#setup)) the model can also search by itself, read
-the most relevant pages and answer with shops and links.
+The model searches the web by itself when a question needs it:
+
+> Did anything happen at the harbour today?
+
+It searches, reads one to three of the results and answers with what it found and its sources as
+links. It is told to search for what it cannot know or what may have changed (news, sports
+results, products, releases, facts it is unsure of) and not for what is on your PC, for small
+talk or for things it knows well.
+
+**What a search may contain.** Your own words and general terms go out without a question. When
+a search would use something that came from your PC and that you did not type yourself (a name
+from a contract, a code from a file name, a number from a document, a product read off your
+screen), the bar shows the search and asks before sending it:
+
+> Search the web? Sends words from your files to a search service: Northwind, Traders
+
+Only words that can identify something count: names, codes, long numbers and e-mail addresses.
+Ordinary words do not, so a search for "typical notice period" after reading a contract goes
+straight out.
+
+**What it searches.** Without any setup: recent news (the news feeds of Bing and Google) and
+Wikipedia, which covers "what happened" and "what is". With a web search key (see
+[Setup](#setup)) it searches the whole web, shops and reviews included. Set `keylessSearch` to
+`false` to turn off searching without a key.
 
 ## The selection toolbar
 
@@ -287,7 +310,7 @@ to the model.
 | `/voice` | Speak your request instead of typing it |
 | `/folders` | See, add or remove the folders that are searched for files |
 | `/clear` | Start a new conversation |
-| `/settings` | Token, server address, web search key, start with Windows |
+| `/settings` | Token, server address, web search service and key, start with Windows |
 
 `/models` lists what LM Studio has downloaded and shows which model is in use, which is in memory,
 and any that LM Studio does not list as trained for tool use.
@@ -344,7 +367,7 @@ read-only if you do), and read what you approve.
    from login, turn on the local service in LM Studio's app settings.
 2. Install Spotlight AI, one of two ways:
    - **Installer:** download `Spotlight-AI-Setup-x.y.z.exe` from the
-     [Releases](https://github.com/filip-fdx/spotlight-ai/releases) page and run it. It installs for
+     [Releases](https://github.com/fdx-projects/spotlight-ai/releases) page and run it. It installs for
      your user only, asks for no administrator rights and needs nothing else. The installer is not
      signed, so Windows shows "Windows protected your PC" the first time: choose **More info**,
      then **Run anyway**.
@@ -354,11 +377,20 @@ read-only if you do), and read what you approve.
 4. If LM Studio requires an API token, the bar says so: click **Add token** and paste one
    (LM Studio: Developer → Server Settings → Manage Tokens). It is stored encrypted on this PC.
 
-**Optional: web search.** Out of the box the app gives you search buttons that open in your
-browser. To let the model read search results itself (prices, where to buy, current facts),
-get a key for the [Brave Search API](https://brave.com/search/api/) and paste it under
-**Web search key** in `/settings`. It is stored encrypted on this PC. Search engines block
-automated requests that come without a key, which is why one is needed.
+**Optional: whole-web search.** Out of the box the model can search the news and Wikipedia, and
+for shopping it gives you search buttons that open in your browser. To let it search the whole web
+itself (prices, where to buy, reviews), get a key from one of two search services, choose the
+service under **Web search service** in `/settings` and paste the key under **Web search key**.
+It is stored encrypted on this PC.
+
+| Service | Without paying | To sign up |
+|---|---|---|
+| [Tavily](https://tavily.com) | 1,000 searches a month | No credit card |
+| [Brave Search API](https://brave.com/search/api/) | $5 of credit a month, about 1,000 searches | Credit card required |
+
+These are the services' terms in December 2026 and may change; check their pages. Search engines block
+automated requests that come without a key, which is why one is needed; news feeds and Wikipedia
+are made for programs, which is why those work without one.
 
 The app picks a model by itself the first time: the one already in memory, otherwise the first one
 trained for tool use. Change it with `/models`.
@@ -409,7 +441,9 @@ Tray icon → **Open settings and log folder** → `config.json`. Restart the ap
 | `voiceDevice` | `auto` | Where the speech model runs: `auto` (graphics card, else processor), `gpu` or `cpu` |
 | `toolbarTrigger` | `hotkey` | `hotkey`, `copy` (whenever you copy text) or `off` |
 | `autostart` | `true` | Start with Windows |
-| `modelIdleSeconds` | `600` | Unload the model after this long unused; `0` leaves it to LM Studio |
+| `modelIdleSeconds` | `3600` | Unload the model after this long unused; `0` leaves it to LM Studio |
+| `searchService` | `brave` | Which service the web search key is for: `brave` or `tavily` (set in `/settings`) |
+| `keylessSearch` | `true` | Web search without a key (news and Wikipedia). The search words go to Bing News, Google News and Wikipedia; `false` turns it off |
 | `modelContext` | `{}` | Context size per model; set with `/context` |
 | `preloadModel` | `false` | Load the model when the app starts |
 | `keepConversationSeconds` | `20` | Reopening the bar sooner than this continues the conversation |

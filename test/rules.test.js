@@ -126,3 +126,64 @@ test('open_file: documents open without asking, anything runnable is asked about
     assert.strictEqual(level(file), 'confirm', file);
   }
 });
+
+test('web search: short search words go out, long or multi-line ones are shown first', () => {
+  for (const kind of [undefined, 'news']) {
+    assert.strictEqual(classify('web_search', { query: 'Champions League results', kind }, ctx).level, 'allow');
+    assert.strictEqual(classify('web_search', { query: 'x'.repeat(201), kind }, ctx).level, 'confirm');
+    assert.strictEqual(classify('web_search', { query: 'first line\nsecond line', kind }, ctx).level, 'confirm');
+  }
+});
+
+test('web search: words that came from the PC are shown first, the user\'s own words are not', () => {
+  const { pcWords } = require('../src/safety');
+  const call = (id, name) => ({ role: 'assistant', content: '', tool_calls: [{ id, type: 'function', function: { name, arguments: '{}' } }] });
+  const result = (id, content) => ({ role: 'tool', tool_call_id: id, content });
+  const contract = 'Service agreement between Northwind Traders and Ms Marta Kowalczyk, client number 4471-KX, phone 0915551234, marta.k@northwind.example. The contract has a notice period of 30 days and the price is 1250 EUR.';
+  const read = [
+    { role: 'user', content: 'what does my newest contract say about notice' },
+    call('c1', 'read_document'),
+    result('c1', contract),
+  ];
+  const withCtx = (history) => ({ ...ctx, conversation: () => history });
+  const level = (query, history) => classify('web_search', { query }, withCtx(history)).level;
+
+  // ordinary words, also ones the document happens to contain, go out
+  assert.strictEqual(level('contract notice period law', read), 'allow');
+  assert.strictEqual(level('typical notice period 30 days service agreement', read), 'allow');
+  // names, codes, long numbers and addresses from the document are shown first
+  assert.deepStrictEqual(pcWords('Northwind Traders reviews', read), { words: ['Northwind', 'Traders'], from: 'files' });
+  assert.strictEqual(level('Northwind Traders reviews', read), 'confirm');
+  assert.strictEqual(level('northwind traders reviews', read), 'confirm'); // however the model writes them
+  assert.strictEqual(level('who is Marta Kowalczyk', read), 'confirm');
+  assert.strictEqual(level('client 4471-KX', read), 'confirm');
+  assert.strictEqual(level('whose number is 0915551234', read), 'confirm');
+  assert.strictEqual(level('marta.k@northwind.example', read), 'confirm');
+  assert.match(classify('web_search', { query: 'Northwind Traders reviews' }, withCtx(read)).reason, /from your files.*Northwind/);
+
+  // what the user typed themselves is theirs to search, also later in the conversation
+  const asked = [...read, { role: 'user', content: 'look up Northwind Traders for me' }];
+  assert.strictEqual(level('Northwind Traders reviews', asked), 'allow');
+  assert.strictEqual(level('Northwind Traders Marta Kowalczyk', asked), 'confirm');
+
+  // results from the web are not from the PC
+  const web = [{ role: 'user', content: 'any news about the harbour' }, call('w1', 'web_search'), result('w1', '1. Storm closes Port Hadley harbour\n   Coast Radio')];
+  assert.strictEqual(level('Port Hadley harbour storm', web), 'allow');
+
+  // a file name found on the PC
+  const files = [{ role: 'user', content: 'find my tax papers' }, call('f1', 'find_files'), result('f1', 'C:\\Users\\me\\Documents\\Kowalczyk_Tax_2025_XK-9912.pdf')];
+  assert.strictEqual(level('XK-9912 form', files), 'confirm');
+  assert.strictEqual(level('tax form deadline', files), 'allow');
+
+  // a picture of the screen: names and codes the user did not type may come from it
+  const snip = [{ role: 'user', content: [{ type: 'text', text: 'where can I buy this' }, { type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } }] }];
+  assert.deepStrictEqual(pcWords('Sony WH-1000XM5 price', snip), { words: ['Sony', 'WH-1000XM5'], from: 'screen' });
+  assert.strictEqual(level('Sony WH-1000XM5 price', snip), 'confirm');
+  assert.strictEqual(level('where to buy headphones', snip), 'allow');
+  const looked = [{ role: 'user', content: 'what is this error' }, call('s1', 'look_at_screen'), result('s1', 'Took a picture of the "Setup" window. It is attached in the next message.')];
+  assert.strictEqual(level('error 0x80070057 Setup', looked), 'confirm');
+
+  // nothing read, no picture: the model's own words go out
+  assert.strictEqual(level('Sony WH-1000XM5 price', [{ role: 'user', content: 'how much are the sony xm5 headphones' }]), 'allow');
+  assert.deepStrictEqual(pcWords('anything', undefined), { words: [], from: 'screen' });
+});

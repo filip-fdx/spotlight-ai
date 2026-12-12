@@ -48,7 +48,8 @@ const DEFAULTS = {
   voiceKeepListening: true, // after the answer, listen again for the next request until nothing more is said
   voiceAutoSend: true, // send the request as soon as you stop talking (false: put it in the bar to check first)
   searchLinks: [], // your own search links, e.g. [{ "name": "Idealo", "url": "https://www.idealo.de/preisvergleich/MainSearchProductCategory.html?q={query}" }]; empty uses the built-in set
-  searchKeyEnc: '', // Brave Search API key (encrypted); web search is offered to the model only when this is set
+  searchKeyEnc: '', // web search key (encrypted); with it the model's search covers the whole web
+  searchService: 'brave', // which service the key is for: brave or tavily
   maxSteps: 20,
   // The file index (instant results and the model's find_files). Standard folders and Quick Access are found
   // automatically; these two lists hold what was added or removed with /folders.
@@ -63,7 +64,9 @@ const DEFAULTS = {
     { label: 'Shorten', instruction: 'Make each paragraph shorter without losing the key points. Keep the language and the same paragraphs.' },
   ],
   preloadModel: false, // true loads the model into memory when the app starts (at login)
-  modelIdleSeconds: 600, // the model is unloaded after this long without a request; 0 leaves that to LM Studio
+  modelIdleSeconds: 3600, // the model is unloaded after this long without a request; 0 leaves that to LM Studio
+  settingsVersion: 2, // raised when a default changes, so a settings file still holding the old default is moved along once
+  keylessSearch: true, // news and Wikipedia search, which need no key; the search words go to Bing News, Google News and Wikipedia
   modelContext: {}, // context size in tokens per model, e.g. { "qwen/qwen3.5-9b": 32768 }; a model not listed uses LM Studio's saved setting (set with /context)
   keepConversationSeconds: 20, // reopening the bar sooner than this continues the conversation; later starts fresh
 };
@@ -129,6 +132,9 @@ function loadConfig() {
     // Older versions had a list for speech only; it becomes the list for everything.
     config.languages = languageList(stored.languages) || languageList(stored.voiceLanguages) || defaultLanguages();
     delete config.voiceLanguages;
+    // The settings file holds every setting, so a changed default would never reach it: move the old default along once.
+    if (!(Number(stored.settingsVersion) >= 2) && Number(stored.modelIdleSeconds) === 600) config.modelIdleSeconds = DEFAULTS.modelIdleSeconds;
+    config.settingsVersion = DEFAULTS.settingsVersion;
     if (!config.modelContext || typeof config.modelContext !== 'object') config.modelContext = {};
     if (config.preloadContextLength > 0 && config.model && !config.modelContext[config.model]) {
       config.modelContext[config.model] = config.preloadContextLength; // older versions had one size for every model
@@ -248,12 +254,17 @@ function systemPrompt() {
     '- When the user asks about a document, PDF, article or web page they have open ("summarize this document", "what is this page about", "what does this article say about X"), call read_front_document. It gives you the full text of what is open in the window they were using. Answer from that text. If it answers COULD NOT READ, call look_at_screen instead and work from the picture.',
     '- When a picture is attached to the request, the user selected that area of their screen. Look at it closely: read any brand, model name or text in it, and say what it shows. If you cannot tell exactly what it is, say what you can see and what is uncertain rather than guessing a specific product. If any prices are visible in the picture, report them.',
     '- Prices: always give the user a price when they ask about buying or cost. Use, in this order: (1) prices you can actually see (in an attached picture, a document, a page or search results), quoted exactly; with several, give the lowest, the highest and the average. (2) Otherwise a rough typical range from your own knowledge, clearly marked as approximate and possibly out of date, for example "typically around 300 to 350 EUR (approximate, from memory)". Never present a remembered price as a current offer.',
-    ...(config.searchKeyEnc
+    ...(config.searchKeyEnc || config.keylessSearch !== false
       ? [
-          '- You can use the web. web_search finds pages; read_web_page reads one of them. Use them for anything you cannot know yourself: prices, where to buy something, reviews, current facts. Search with the exact product name. Read at most three pages. In your answer give the shop or source names with their links, written as [name](address), then the price range across what you found (lowest to highest) and the average, and say that prices can change. search_links additionally gives the user buttons to search further themselves.',
+          '- You can search the web with web_search and read a result with read_web_page. Search whenever the answer depends on something outside this PC that you cannot know or that may have changed since you were trained: news and events, sports results, products and reviews, prices, releases, opening hours, a fact you are not sure of. Never say that you cannot check something current: search. Do not search for what is on this PC (use the file and document tools), for small talk, for things you know well, or when the user only wants something done on the PC.',
+          '- How to search: two to six plain words, the way a person types into a search engine. For something that happened recently set kind to "news". Read one to three of the results with read_web_page before giving details, then answer with what you found and the sources written as [name](address). If the results do not cover it, say so and do not guess.',
+          '- What may go into a search: the user\'s own words and general terms. A name, number or address that you only know from their files, documents or screen may be searched when the task needs it; the app then shows the search to the user and asks before sending it, so do not ask yourself and do not leave the words out.',
+          config.searchKeyEnc
+            ? '- Shopping: search with the exact product name. Give the shop or source names with their links, then the price range across what you found (lowest to highest) and the average, and say that prices can change. search_links additionally gives the user buttons to search further themselves.'
+            : '- Without a search key the search covers news and Wikipedia, not shops. When the user wants to buy something or find prices, call search_links with only the exact product name (brand and model, no words like price or comparison; for two products, both names with " vs " between them). That gives them buttons that run the search in their browser. It does not search for you, so never say "I searched" or "I found" about it. Then answer briefly: what it is, the price information you have (see the price rule above), and that the buttons below search for current offers. Never invent shops or links.',
         ]
       : [
-          '- You cannot see search results or current prices. When the user wants to buy something, find prices or reviews, or look something up online, call search_links with only the exact product name (brand and model, no words like price or comparison; for two products, both names with " vs " between them). That gives them buttons that run the search in their browser. It does not search for you, so never say "I searched" or "I found". Then answer briefly: what it is, the price information you have (see the price rule below), and that the buttons below search for current offers. Never invent shops or links.',
+          '- You cannot see search results or current prices. When the user wants to buy something, find prices or reviews, or look something up online, call search_links with only the exact product name (brand and model, no words like price or comparison; for two products, both names with " vs " between them). That gives them buttons that run the search in their browser. It does not search for you, so never say "I searched" or "I found". Then answer briefly: what it is, the price information you have (see the price rule above), and that the buttons below search for current offers. Never invent shops or links.',
         ]),
     '- You cannot see the screen unless you call look_at_screen. Whenever the user talks about what is visibly in front of them rather than a document\'s text ("here", "these settings", "where do I click next", "what does this error mean", "what is this button"), call look_at_screen first, then answer from the picture. Describe where things are in words (for example: top right, left sidebar, the third tab).',
     '- When the user names or describes a file or folder ("the Kaminski specification", "my invoices folder"), call find_files first to get its full path. Only search with a command if find_files finds nothing.',
@@ -803,20 +814,44 @@ const SEARCH_SPEC = {
   type: 'function',
   function: {
     name: 'web_search',
-    description: 'Search the web. Returns up to 8 results with title, address and a short excerpt. Use it for prices, where to buy something, reviews and current facts.',
-    parameters: { type: 'object', properties: { query: { type: 'string', description: 'The search words, for example an exact product name.' } }, required: ['query'] },
+    description: 'Search the web. Returns results with title, source, address and a short excerpt; read_web_page reads one of them. Use it for anything outside this PC that you cannot know or that may have changed: news, events, sports results, products, reviews, prices, releases, facts you are unsure of.',
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Two to six plain search words, for example "Champions League results" or an exact product name. Not a sentence.' },
+        kind: { type: 'string', enum: ['web', 'news'], description: 'Use "news" for something that happened recently or is still happening. Otherwise leave it out.' },
+      },
+      required: ['query'],
+    },
   },
 };
 
+/** "2026-12-12 (today)": small models are poor at working out how old a date is. */
+function newsDate(ms) {
+  if (!ms) return '';
+  const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(ms).setHours(0, 0, 0, 0)) / 86400000);
+  const ago = days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
+  return `${new Date(ms).toISOString().slice(0, 10)} (${ago})`;
+}
+
 async function webSearchTool(args, signal) {
-  const query = String(args.query || '').trim();
+  const kind = args.kind === 'news' ? 'news' : 'web';
+  // Small models add "latest news today" to a news search, which the feeds match as words.
+  const asked = String(args.query || '').trim();
+  const query = kind === 'news' ? asked.replace(/\b(latest|breaking|news|today|todays|today's|now|current|recent)\b/gi, ' ').replace(/\s+/g, ' ').trim() || asked : asked;
   if (!query) return { text: 'ERROR: give the search words.', isError: true };
   try {
-    const results = await web.searchWeb(query, getSearchKey(), signal);
-    for (const r of results) knownUrls.add(r.url);
-    logLine(`SEARCH "${query}": ${results.length} results`);
-    if (!results.length) return { text: `No results for "${query}". Try different words.`, isError: false };
-    return { detail: query, isError: false, text: results.map((r, i) => `${i + 1}. ${r.title}\n   ${r.url}\n   ${r.snippet}`).join('\n') };
+    const { results, covered } = await web.search(query, { key: getSearchKey(), service: config.searchService, kind, language: config.languages[0] }, signal);
+    for (const r of results) if (r.url) knownUrls.add(r.url);
+    logLine(`SEARCH (${covered}) "${query}": ${results.length} results, ${results.filter((r) => r.url).length} with an address`);
+    const limits = covered === 'reference' ? ' No search key is set, so this search covers news and Wikipedia only, not shops or the rest of the web.' : '';
+    if (!results.length) return { detail: `nothing found for "${query}"`, isError: false, text: `No results for "${query}".${limits} Try fewer or different words${kind === 'news' ? '' : ', or kind "news" if it is about something recent'}. If it still finds nothing, say that the search shows nothing about it.` };
+    const lines = results.map((r, i) => `${i + 1}. ${r.title}\n   ${[r.source, newsDate(r.date)].filter(Boolean).join(', ')}${r.url ? `\n   ${r.url}` : ''}${r.snippet ? `\n   ${r.snippet}` : ''}`.replace(/\n {3}\n/, '\n'));
+    return {
+      detail: `${results.length} found for "${query}"`,
+      isError: false,
+      text: `Results for "${query}" (today is ${new Date().toISOString().slice(0, 10)}):\n${lines.join('\n')}\n\nThese are short excerpts. Before giving details, read one to three of the results that have an address with read_web_page. Name your sources as [name](address).${limits}`,
+    };
   } catch (err) {
     if (signal && signal.aborted) throw err;
     logLine(`SEARCH "${query}" failed: ${err.message}`);
@@ -981,6 +1016,7 @@ function publicState() {
     baseUrl: config.baseUrl,
     hasApiKey: !!config.apiKeyEnc,
     hasSearchKey: !!config.searchKeyEnc,
+    searchService: web.serviceFor('', config.searchService),
     snipHotkey: config.snipHotkey,
     autostart: !!config.autostart,
     hotkey: config.hotkey,
@@ -1278,7 +1314,11 @@ function wireIpc() {
     if (typeof s.baseUrl === 'string' && /^https?:\/\/[^\s]+$/.test(s.baseUrl.trim())) config.baseUrl = s.baseUrl.trim().replace(/\/+$/, '');
     if (typeof s.apiKey === 'string' && s.apiKey !== '') setApiKey(s.apiKey.trim());
     if (s.clearApiKey) setApiKey('');
-    if (typeof s.searchKey === 'string' && s.searchKey !== '') setSearchKey(s.searchKey.trim());
+    if (typeof s.searchService === 'string' && web.SERVICES[s.searchService]) config.searchService = s.searchService;
+    if (typeof s.searchKey === 'string' && s.searchKey !== '') {
+      setSearchKey(s.searchKey.trim());
+      config.searchService = web.serviceFor(s.searchKey.trim(), config.searchService); // a Tavily key says what it is
+    }
     if (s.clearSearchKey) setSearchKey('');
     if (typeof s.autostart === 'boolean') config.autostart = s.autostart;
     saveConfig();
@@ -1323,7 +1363,7 @@ app.whenReady().then(() => {
   localTools.register(TO_BIN_SPEC, moveToBinTool);
   localTools.register(BIN_SPEC, recycleBinTool);
   localTools.register(LINKS_SPEC, searchLinksTool);
-  localTools.register(SEARCH_SPEC, webSearchTool, () => !!config.searchKeyEnc);
+  localTools.register(SEARCH_SPEC, webSearchTool, () => !!config.searchKeyEnc || config.keylessSearch !== false);
   localTools.register(READ_PAGE_SPEC, readWebPageTool);
   localTools.register(READ_SPEC, readFrontDocumentTool);
   localTools.register(LOOK_SPEC, lookAtScreen);
@@ -1332,7 +1372,7 @@ app.whenReady().then(() => {
     ensureModel: () => ensureModelForRequest((text) => send('status', { text })),
     mcp,
     local: localTools,
-    safetyCtx: { ...safety.buildContext({ elevated, extraProtected: [app.getAppPath(), ...(app.isPackaged ? [path.dirname(process.execPath)] : []), app.getPath('userData')] }), modelIsLocal, isKnownUrl: (url) => knownUrls.has(url) },
+    safetyCtx: { ...safety.buildContext({ elevated, extraProtected: [app.getAppPath(), ...(app.isPackaged ? [path.dirname(process.execPath)] : []), app.getPath('userData')] }), modelIsLocal, conversation: () => (agent ? agent.history : []), isKnownUrl: (url) => knownUrls.has(url) },
     confirm: askUser,
     emit: (channel, data) => {
       logEvent(channel, data);

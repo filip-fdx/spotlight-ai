@@ -209,7 +209,8 @@ function toggleSettings(force) {
   $('set-key').value = '';
   $('set-key').placeholder = state.hasApiKey ? 'Saved. Leave blank to keep it' : 'Paste token';
   $('set-search').value = '';
-  $('set-search').placeholder = state.hasSearchKey ? 'Saved. Leave blank to keep it' : 'Brave Search API key';
+  $('set-search').placeholder = state.hasSearchKey ? 'Saved. Leave blank to keep it' : 'Paste the key';
+  $('set-service').value = state.searchService || 'brave';
   $('set-auto').checked = !!state.autostart;
   $('set-msg').textContent = '';
   panel.hidden = false;
@@ -219,7 +220,7 @@ function toggleSettings(force) {
 async function saveSettings() {
   $('set-save').disabled = true;
   $('set-msg').textContent = 'Checking connection…';
-  const next = await api.saveSettings({ baseUrl: $('set-url').value, apiKey: $('set-key').value, searchKey: $('set-search').value, autostart: $('set-auto').checked });
+  const next = await api.saveSettings({ baseUrl: $('set-url').value, apiKey: $('set-key').value, searchKey: $('set-search').value, searchService: $('set-service').value, autostart: $('set-auto').checked });
   $('set-save').disabled = false;
   applyState(next);
   if (next.models.length) {

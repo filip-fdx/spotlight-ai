@@ -577,9 +577,13 @@ function classify(tool, args, ctx) {
       return out('allow', 'Search links', args.query);
     case 'web_search': {
       const query = String(args.query || '');
+      const what = args.kind === 'news' ? 'Search the news' : 'Search the web';
       // Search words go to an outside service, so anything long or shaped like data is shown first.
-      if (query.length > 200 || /[\r\n]/.test(query)) return out('confirm', 'Search the web', query.slice(0, 600), 'Sends an unusually long search to the search service');
-      return out('allow', 'Search the web', query);
+      if (query.length > 200 || /[\r\n]/.test(query)) return out('confirm', what, query.slice(0, 600), 'Sends an unusually long search to the search service');
+      // So is a search built from what is on this PC rather than from what the user asked.
+      const local = pcWords(query, ctx.conversation ? ctx.conversation() : []);
+      if (local.words.length) return out('confirm', what, query, `Sends words from your ${local.from} to a search service: ${local.words.slice(0, 6).join(', ')}`);
+      return out('allow', what, query);
     }
     case 'read_web_page': {
       const url = String(args.url || '');
@@ -617,4 +621,68 @@ function isElevated() {
   }
 }
 
-module.exports = { buildContext, classify, classifyCommand, normPath, isElevated, lex };
+// ---------------------------------------------------------------- what in a search came from this PC
+
+// Tools whose results come from the internet, not from the PC.
+const WEB_TOOLS = new Set(['web_search', 'read_web_page', 'search_links']);
+const foldWord = (s) => String(s).toLowerCase().normalize('NFD').replace(/\p{M}+/gu, '');
+const wordsOf = (text) => String(text || '').match(/[\p{L}\p{N}][\p{L}\p{N}@._-]*[\p{L}\p{N}]|[\p{L}\p{N}]/gu) || [];
+
+/**
+ * The words of a web search that the user did not type and that came from this PC: from a file,
+ * a document, a folder listing or a command's output (a tool result), or possibly from a picture
+ * of the screen. Only words that can identify something count: names (written with a capital),
+ * codes and model numbers (letters with digits), long numbers and e-mail addresses. Ordinary
+ * words do not, or every search after reading a document would ask.
+ *
+ * @param {string} query
+ * @param {object[]} history the conversation as sent to the model (roles user, assistant, tool)
+ * @returns {{words: string[], from: string}}
+ */
+function pcWords(query, history) {
+  const typed = new Set();
+  const local = new Map(); // folded word -> { plain: written without a capital, name: written with one inside a sentence }
+  const toolNames = new Map();
+  let picture = false;
+  for (const message of Array.isArray(history) ? history : []) {
+    if (!message) continue;
+    if (message.role === 'assistant') for (const call of message.tool_calls || []) if (call && call.id) toolNames.set(call.id, call.function && call.function.name);
+    if (message.role === 'user') {
+      const parts = Array.isArray(message.content) ? message.content : [{ type: 'text', text: message.content }];
+      for (const part of parts) {
+        if (part && part.type === 'image_url') picture = true;
+        else if (part && typeof part.text === 'string') for (const w of wordsOf(part.text)) typed.add(foldWord(w));
+      }
+    }
+    if (message.role === 'tool' && !WEB_TOOLS.has(toolNames.get(message.tool_call_id))) {
+      if (toolNames.get(message.tool_call_id) === 'look_at_screen') picture = true;
+      const text = String(message.content || '');
+      for (const m of text.matchAll(/[\p{L}\p{N}][\p{L}\p{N}@._-]*[\p{L}\p{N}]|[\p{L}\p{N}]/gu)) {
+        const w = m[0];
+        const seen = local.get(foldWord(w)) || { plain: false, name: false };
+        // A capital at the start of a sentence or a line says nothing; one inside a sentence marks a name.
+        const before = text.slice(0, m.index).trimEnd().slice(-1);
+        if (w[0] === w[0].toLowerCase()) seen.plain = true;
+        else if (before && !/[.!?:;\n•▪|]/.test(before) && !/\n\s*$/.test(text.slice(Math.max(0, m.index - 4), m.index))) seen.name = true;
+        local.set(foldWord(w), seen);
+        // "Report_XK-9912.pdf" is also XK-9912: the parts of a file name or a dotted word count by themselves
+        if (/[._-]/.test(w)) for (const part of [...w.split(/[._]/), ...w.split(/[._-]/)]) if (part && !local.has(foldWord(part))) local.set(foldWord(part), { plain: false, name: false });
+      }
+    }
+  }
+  const identifying = (w) => /@/.test(w) || (/\d/.test(w) && /\p{L}/u.test(w) && w.length >= 4) || /^\d{5,}$/.test(w.replace(/[._-]/g, ''));
+  const fromFiles = [];
+  const fromPicture = [];
+  for (const w of new Set(wordsOf(query))) {
+    const key = foldWord(w);
+    if (typed.has(key)) continue; // the user's own words
+    const name = w.length >= 4 && /^\p{Lu}/u.test(w);
+    const seen = local.get(key);
+    if (seen && (identifying(w) || (key.length >= 4 && seen.name && !seen.plain))) fromFiles.push(w);
+    else if (picture && (identifying(w) || name)) fromPicture.push(w);
+  }
+  if (fromFiles.length) return { words: fromFiles, from: 'files' };
+  return { words: fromPicture, from: 'screen' };
+}
+
+module.exports = { buildContext, classify, classifyCommand, normPath, isElevated, lex, pcWords };

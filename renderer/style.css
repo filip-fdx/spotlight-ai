@@ -97,7 +97,7 @@ body.has-shot .backdrop { opacity: 1; }
 #prompt:disabled { color: var(--dim); }
 
 button { font: inherit; color: inherit; border: 0; cursor: pointer; }
-button:focus-visible, #settings input:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.7); outline-offset: 2px; }
+button:focus-visible, #settings input:focus-visible, #settings select:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.7); outline-offset: 2px; }
 
 .stop { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 50%; background: none; }
 .stop:hover { background: rgba(255, 255, 255, 0.1); }
@@ -130,7 +130,8 @@ button:focus-visible, #settings input:focus-visible { outline: 2px solid rgba(25
 #settings { display: grid; gap: 11px; padding: 18px 20px 20px; }
 #settings label { display: grid; gap: 6px; font-size: 13px; color: var(--dim); }
 #settings label.row { display: flex; align-items: center; gap: 9px; font-size: 14px; color: var(--text); }
-#settings input[type='text'], #settings input[type='password'] {
+#settings select option { background: #1c1c20; color: #fff; }
+#settings input[type='text'], #settings input[type='password'], #settings select {
   height: 38px; padding: 0 13px; border-radius: 12px; border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.07); color: var(--text); font: inherit; font-size: 14px; user-select: text;
 }
