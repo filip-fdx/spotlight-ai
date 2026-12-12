@@ -15,6 +15,7 @@ let instantRows = [];
 let instantSelected = 0;
 let instantToken = 0;
 let instantTimer = null;
+const INSTANT_PAUSE_MS = 220;
 
 function closeInstant() {
   instantToken++;
@@ -80,7 +81,11 @@ async function runInstant() {
 
 prompt.addEventListener('input', () => {
   clearTimeout(instantTimer);
-  instantTimer = setTimeout(updateInstant, 30);
+  // Wait for a short pause in the typing, so results do not flash past while a question is being written.
+  // Clearing the box, a sum or a command reacts at once.
+  const text = prompt.value;
+  const atOnce = !text.trim() || text.startsWith('/') || /^[\d\s+\-*/^%().,=x×÷]+$/i.test(text);
+  instantTimer = setTimeout(updateInstant, atOnce ? 0 : INSTANT_PAUSE_MS);
 });
 
 // Runs before the bar's own key handling.

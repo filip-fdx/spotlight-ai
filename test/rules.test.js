@@ -111,3 +111,13 @@ test('elevated: nothing but read-only runs', () => {
   assert.strictEqual(classifyCommand('mkdir x', admin).level, 'block');
   assert.strictEqual(classify('kill_process', { pid: 1 }, admin).level, 'block');
 });
+
+test('open_file: documents open without asking, anything runnable is asked about', () => {
+  const level = (file) => classify('open_file', { path: file }, ctx).level;
+  assert.strictEqual(level('P:\\Work\\Invoices\\15-1-1.pdf'), 'allow');
+  assert.strictEqual(level('C:\\Users\\me\\Pictures\\scan.JPG'), 'allow');
+  assert.strictEqual(level('C:\\Users\\me\\Documents'), 'allow');
+  for (const file of ['C:\\Users\\me\\Downloads\\setup.exe', 'C:\\x\\run.bat', 'C:\\x\\a.ps1', 'C:\\x\\link.lnk', 'C:\\x\\macro.docm', 'C:\\x\\page.html', 'C:\\x\\invoice.pdf.exe', '\\\\server\\share\\a.pdf']) {
+    assert.strictEqual(level(file), 'confirm', file);
+  }
+});

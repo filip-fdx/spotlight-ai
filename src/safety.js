@@ -471,6 +471,9 @@ function checkWritePath(p, ctx, { exactMatters }) {
   return { level: 'ok', path: n.path };
 }
 
+/** File types that only display when opened. Programs, scripts, shortcuts, web pages and macro documents are not here. */
+const SAFE_TO_OPEN = new Set(['.pdf', '.txt', '.md', '.csv', '.log', '.docx', '.xlsx', '.pptx', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp', '.mp3', '.wav', '.mp4', '.mkv', '.mov']);
+
 /**
  * Classify one tool call.
  * @returns {{level:'allow'|'confirm'|'block', reason?:string, title:string, detail:string}}
@@ -547,6 +550,15 @@ function classify(tool, args, ctx) {
       if (args.action === 'delete') return guardElevated(out('confirm', 'Delete from the Recycle Bin for good', names.join('\n'), 'Cannot be undone: these items are removed permanently'));
       if (args.action === 'empty') return guardElevated(out('confirm', 'Empty the Recycle Bin', 'Everything in the Recycle Bin', 'Cannot be undone: everything in the bin is removed permanently'));
       return out('block', 'Recycle Bin', String(args.action), 'that is not something the Recycle Bin tool can do');
+    }
+    case 'open_file': {
+      // Opens a file in its usual app, as a double-click would. Documents and pictures only display;
+      // anything that can run code (programs, scripts, shortcuts, documents with macros) is asked about.
+      const target = String(args.path || '');
+      const ext = path.extname(target).toLowerCase();
+      if (!/^[a-z]:[\\/]/i.test(target)) return out('confirm', 'Open file', target, 'Not a file on one of this PC\'s drives');
+      if (ext === '' || SAFE_TO_OPEN.has(ext)) return out('allow', 'Open file', target);
+      return guardElevated(out('confirm', 'Open file', target, 'This kind of file can run code when opened'));
     }
     case 'find_files':
       // A lookup in the app's own list of file names; nothing is opened or changed.

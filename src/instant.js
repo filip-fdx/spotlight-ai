@@ -141,7 +141,8 @@ function query(text) {
   }
 
   const questionLike = /\?$/.test(raw) || /^(what|how|why|when|where|who|which|can|could|should|is|are|do|does|did|please|tell|show|list|find|summarize|explain|create|make|delete|move|rename|write)\b/i.test(raw);
-  if (!questionLike) {
+  // Five words or more is a sentence for the model, not the name of something to open.
+  if (!questionLike && name.trim().split(/\s+/).length <= 4) {
     rows.push(...searchApps(name, 3));
     if (!verb || rows.length === 0) rows.push(...searchFiles(name, 4));
   }

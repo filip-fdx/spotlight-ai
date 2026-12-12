@@ -226,6 +226,7 @@ function systemPrompt() {
         ]),
     '- You cannot see the screen unless you call look_at_screen. Whenever the user talks about what is visibly in front of them rather than a document\'s text ("here", "these settings", "where do I click next", "what does this error mean", "what is this button"), call look_at_screen first, then answer from the picture. Describe where things are in words (for example: top right, left sidebar, the third tab).',
     '- When the user names or describes a file or folder ("the Kaminski specification", "my invoices folder"), call find_files first to get its full path. Only search with a command if find_files finds nothing.',
+    '- To open a file or folder for the user, use open_file with its full path. Do not use Start-Process, explorer or start for that.',
     '- To open an installed app, ALWAYS use open_app with the app name. Never say an app is not installed unless open_app said so.',
     '- To open a website, file or folder use start_process with: Start-Process "<path or URL>"',
     '- Always use absolute Windows paths. Prefer one precise command over many small ones.',
@@ -532,6 +533,25 @@ async function findFilesTool(args) {
     detail: `${Math.min(hits.length, 12)} found`,
     text: `${loose ? 'No name has all of those words. Names with the most of them' : 'Matches'}, best first:\n${lines.join('\n')}${more ? '\n(more exist; add a word to narrow it down)' : ''}`,
   };
+}
+
+const OPEN_SPEC = {
+  type: 'function',
+  function: {
+    name: 'open_file',
+    description: 'Open a file or folder for the user in its usual app, as a double-click would (a PDF in the PDF reader, a folder in File Explorer). Give the full path, for example one from find_files. Use this instead of a command whenever the user asks to open, show or bring up a file or folder.',
+    parameters: { type: 'object', properties: { path: { type: 'string', description: 'Full path of the file or folder.' } }, required: ['path'] },
+  },
+};
+
+async function openFileTool(args) {
+  const target = path.normalize(String(args.path || '').trim().replace(/^"|"$/g, ''));
+  if (!target || !path.isAbsolute(target)) return { text: 'ERROR: give the full path of the file or folder.', isError: true };
+  let stat;
+  try { stat = await fs.promises.stat(target); } catch { return { text: `ERROR: nothing exists at ${target}. Use find_files to get the exact path.`, isError: true }; }
+  const error = await shell.openPath(target);
+  if (error) return { text: `ERROR: could not open ${target}: ${error}`, isError: true };
+  return { isError: false, detail: path.basename(target), text: `Opened ${target}${stat.isDirectory() ? ' in File Explorer' : ''}.` };
 }
 
 const BIN_SPEC = {
@@ -1147,9 +1167,11 @@ app.whenReady().then(() => {
     logLine(`[${new Date().toISOString()}] settings from "${FORMER_NAME}": ${dataMigration}`);
   }
   detectHomeCountry();
-  instant.warm();
+  // Which folders to index must be known before the first build, which instant.warm() starts.
   fileIndex.configure(() => ({ workFolders: config.workFolders, excludedFolders: config.excludedFolders, quickAccess: config.indexQuickAccess !== false }));
+  instant.warm();
   localTools.register(FIND_SPEC, findFilesTool);
+  localTools.register(OPEN_SPEC, openFileTool);
   localTools.register(TO_BIN_SPEC, moveToBinTool);
   localTools.register(BIN_SPEC, recycleBinTool);
   localTools.register(LINKS_SPEC, searchLinksTool);

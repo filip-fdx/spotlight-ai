@@ -203,7 +203,11 @@ function search(query, { limit = 8, kind = 'any', paths = false } = {}) {
 
 const MONTHS_EN = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 const MONTHS_HR = ['sijec', 'veljac', 'ozuj', 'trav', 'svib', 'lip', 'srp', 'kolovoz', 'ruj', 'listopad', 'studen', 'prosin'];
-const FILLER = new Set(['the', 'for', 'from', 'and', 'with', 'file', 'files', 'folder', 'document', 'that', 'this', 'mine']);
+const FILLER = new Set(['open', 'find', 'show', 'get', 'please', 'the', 'for', 'from', 'and', 'with', 'file', 'files', 'folder', 'document', 'that', 'this', 'mine']);
+
+// Everyday document words in English and Croatian, so "invoice" also finds a folder called "Računi".
+const SAME_THING = [['invoice', 'invoices', 'racun', 'faktur'], ['contract', 'contracts', 'ugovor'], ['offer', 'quote', 'ponud'], ['specification', 'spec', 'specifikacij'], ['picture', 'pictures', 'photo', 'photos', 'slik'], ['report', 'izvjesc', 'izvjestaj']];
+const alternatives = (word) => { const group = SAME_THING.find((g) => g.some((x) => word.startsWith(x))); return group ? group.filter((x) => !word.startsWith(x)) : []; };
 
 /** Which month (0-11) a word names, in English or Croatian, or -1. */
 function monthOf(word) {
@@ -221,22 +225,28 @@ function searchLoose(query, { limit = 8, kind = 'any' } = {}) {
   const words = [...new Set(fold(query).split(' ').filter((w) => w.length >= 3 && !FILLER.has(w)))].slice(0, 8);
   if (!words.length) return [];
   const months = words.map(monthOf);
+  const others = words.map(alternatives);
   const hits = [];
   for (const e of entries) {
     if ((kind === 'file' && e.dir) || (kind === 'folder' && !e.dir)) continue;
+    // Spoken names arrive joined or split differently ("PrimaTop" for "prima-topp"), so spaces are ignored too.
+    let squashed = null;
+    // A name that has the word exactly as written counts in full; one that only has it with spaces ignored counts a little less.
+    const has = (w) => (e.lower.includes(w) ? 1 : w.length >= 5 && (squashed ?? (squashed = e.lower.replace(/ /g, ''))).includes(w) ? 0.8 : 0);
     let inName = 0;
-    for (const w of words) if (e.lower.includes(w)) inName++;
+    for (const w of words) inName += has(w);
     if (inName === 0) continue;
     let matched = inName;
     let whole = null;
     const month = e.mtime ? new Date(e.mtime).getMonth() : -1;
     words.forEach((w, i) => {
-      if (e.lower.includes(w)) return;
+      if (has(w)) return;
       // "october" also finds a name that says it in the other language ("Listopad")
       if (months[i] >= 0 && (e.lower.includes(MONTHS_HR[months[i]]) || e.lower.includes(MONTHS_EN[months[i]]))) { matched += 1; return; }
       if (months[i] >= 0 && months[i] === month) { matched += 1; return; }
+      if (others[i].some((x) => e.lower.includes(x))) { matched += 1; return; }
       if (whole === null) whole = fold(path.dirname(e.path));
-      if (whole.includes(w)) matched += 0.6;
+      if (whole.includes(w) || others[i].some((x) => whole.includes(x))) matched += 0.6;
     });
     let score = matched * 30 + inName * 5 + recencyBonus(e.mtime) / 2;
     if (recentNames.has(e.lower)) score += 6;

@@ -57,6 +57,10 @@ Which folders are covered is worked out on each PC, nothing is fixed in the code
 - **Folders you add**: type `/folders` to see what is covered, add a folder with the normal
   Windows folder window, or remove one you do not want searched.
 
+Opening a document, picture or folder it found happens without a question, as a double-click
+would. Anything that can run code when opened (programs, scripts, shortcuts, web pages, documents
+with macros) still asks first.
+
 System folders, hidden folders and bulky ones such as `node_modules` are skipped, and the list
 is refreshed in the background every ten minutes.
 
@@ -67,6 +71,10 @@ talking. After about a second of silence it turns what you said into text and se
 typed request.
 
 <p align="center"><img src="docs/images/voice.png" width="520" alt="The bar listening, with a microphone that glows as you speak"></p>
+
+What you said appears as your request, the answer follows, and the bar listens again for the next one:
+
+<p align="center"><img src="docs/images/voice-result.png" width="520" alt="A spoken question shown as text with its answer, and the bar listening again"></p>
 
 - Once the answer is there it listens again, so a conversation needs the shortcut only once. It
   stops when nothing is said for seven seconds, on Esc, or when the bar closes
